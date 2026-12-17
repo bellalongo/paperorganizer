@@ -97,6 +97,9 @@ async function UserBar() {
       <Link href="/papers" className="hover:text-fg hover:underline">
         My papers
       </Link>
+      <Link href="/papers#add" className="hover:text-fg hover:underline" title="Add a paper by arXiv link or ID">
+        + Add paper
+      </Link>
       <Link href="/settings" className="hover:text-fg hover:underline">
         Settings
       </Link>

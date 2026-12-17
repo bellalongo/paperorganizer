@@ -1,0 +1,1 @@
+ALTER TABLE `user_papers` ADD `added_at` integer;

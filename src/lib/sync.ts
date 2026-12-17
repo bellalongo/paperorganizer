@@ -59,7 +59,7 @@ export async function syncFromArxiv({
 }
 
 /** Upsert papers, authors, and authorship in one transaction with batched statements. Returns # new papers. */
-async function savePapers(fetched: ArxivPaper[]): Promise<number> {
+export async function savePapers(fetched: ArxivPaper[]): Promise<number> {
   if (fetched.length === 0) return 0;
   // The same paper can appear twice (e.g. cross-listed); keep one.
   const byId = new Map(fetched.map((p) => [p.id, p]));

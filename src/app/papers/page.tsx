@@ -14,6 +14,7 @@ import { Highlight } from "../highlight";
 import { CommentIcon, StickyIcon } from "../icons";
 import { MathText } from "../math-text";
 import { BADGE_TONES, type BadgeTone } from "../status";
+import { AddPaper } from "./add-paper";
 
 export const metadata = { title: "My papers · Winnow" };
 
@@ -43,6 +44,7 @@ export default function MyPapersPage(props: PageProps<"/papers">) {
         </Link>
         <h1 className="mt-2 text-5xl">My papers</h1>
       </header>
+      <AddPaper />
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <MyPapers {...props} />
       </Suspense>
@@ -68,7 +70,7 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
   ]);
 
   const stateByPaper = new Map(
-    states.filter((s) => s.status === "read" || s.starred || s.queuedAt).map((s) => [s.paperId, s]),
+    states.filter((s) => s.status === "read" || s.starred || s.queuedAt || s.addedAt).map((s) => [s.paperId, s]),
   );
   const noteByPaper = new Map(notes.filter((n) => n.body.trim()).map((n) => [n.paperId, n]));
   const annsByPaper = new Map<string, typeof annotations>();

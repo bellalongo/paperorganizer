@@ -119,7 +119,7 @@ Locally the app keeps everything in `data/papers.db`. To put it online for other
    - `BETTER_AUTH_SECRET`: a new random value (`openssl rand -base64 32`)
    - `BETTER_AUTH_URL`: the site's address, e.g. `https://winnow.vercel.app`
    - `CRON_SECRET`: another random value; it protects `/api/sync`
-   - `ALLOWED_SIGNUPS` (optional): who may create an account, e.g. `ana@uni.edu, @astro.uni.edu`. Leave it out to let anyone sign up.
+   - `ALLOWED_SIGNUPS` (optional): who may create an account: `.edu` (any university email), `@uni.edu` (one university), or single addresses, comma-separated. Leave it out to let anyone sign up.
    - `ANTHROPIC_API_KEY` (optional): AI summaries, billed to that key for every user. Without it everyone gets the free summaries.
 3. Deploy. The build applies database migrations (`vercel-build`), `vercel.json` runs the app in US East next to the database, and a daily job fetches new papers at 03:00 UTC. Every `git push` redeploys.
 
