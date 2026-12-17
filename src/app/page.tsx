@@ -149,10 +149,7 @@ async function Interests() {
       <div className="mt-4 space-y-4 text-sm">
         <div>
           <p className="text-sm font-bold text-muted">
-            astro-ph subfields{" "}
-            <span className="font-sans text-xs font-normal text-faint">
-              {selected.size === 0 ? "· none selected, so fetching all of astro-ph" : "· fetching only these"}
-            </span>
+            astro-ph subfields
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {ASTRO_CATEGORIES.map((c) => {
@@ -180,10 +177,7 @@ async function Interests() {
 
         <div>
           <p className="text-sm font-bold text-muted">
-            Keywords{" "}
-            <span className="font-sans text-xs font-normal text-faint">
-              · papers mentioning these are ranked higher and highlighted
-            </span>
+            Keywords
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {keywords.map((i) => (
@@ -257,28 +251,17 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
           </Link>
         ))}
       </nav>
-      <p className="-mt-3 pl-4 text-xs text-muted">
-        {VIEW_HINTS[view]}
-        {isInbox && since && (
-          <>
-            {" "}
-            from {rangeText} (since {since.toLocaleDateString(undefined, { month: "short", day: "numeric" })}). To change it, pick a range and click{" "}
-            <b>Fetch papers</b>
-          </>
-        )}
-        .
-      </p>
 
       {papers.length === 0 && <EmptyState view={view} total={counts.all} rangeText={rangeText} />}
 
       {top.length > 0 && (
-        <Section title={`Top ${top.length} for you`} subtitle="Highest relevance to your keywords and the authors you know">
+        <Section title={`Top ${top.length} for you`}>
           {top.map((p, i) => card(p, { rank: i + 1, autoFigures: true }))}
         </Section>
       )}
 
       {moreMatches.length > 0 && (
-        <Section title="More matches" subtitle={`${moreMatches.length} more papers matched your interests`}>
+        <Section title="More matches">
           {moreMatches.map((p) => card(p, { autoFigures: true }))}
         </Section>
       )}
@@ -286,7 +269,6 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {rest.length > 0 && (
         <Section
           title={isInbox ? (matches.length ? "Everything else" : "New in astro-ph") : VIEW_LABELS[view]}
-          subtitle={isInbox && keywords.length === 0 ? "Add keywords to get a Top 5" : undefined}
         >
           {visibleRest.map((p) => card(p, { autoFigures: !isInbox }))}
           {visibleRest.length < rest.length && (
@@ -303,14 +285,13 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
   );
 }
 
-function Section({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between">
         <h2 className="text-3xl">
           <span className="text-accent">*</span> {title}
         </h2>
-        {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
       </div>
       <div className="space-y-3">{children}</div>
     </section>

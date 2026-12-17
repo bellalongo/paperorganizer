@@ -81,7 +81,6 @@ export function SettingsForm({ initial }: { initial: Appearance }) {
 
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Highlight &amp; comment colors</legend>
-        <p className="mb-2 text-xs text-muted">Changing the palette recolors highlights, comments, and sticky notes you&apos;ve already made.</p>
         <div className="space-y-1.5">
           {PALETTES.map((p) => (
             <button

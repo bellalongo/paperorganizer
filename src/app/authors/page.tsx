@@ -18,9 +18,6 @@ export default function SavedAuthorsPage() {
           ← Feed
         </Link>
         <h1 className="mt-2 text-5xl">Saved authors</h1>
-        <p className="mt-1 text-sm text-muted">
-          People you&apos;ve saved. Their names are starred everywhere and their papers rank higher in your feed.
-        </p>
       </header>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <SavedAuthors />

@@ -42,9 +42,6 @@ export default function MyPapersPage(props: PageProps<"/papers">) {
           ← Feed
         </Link>
         <h1 className="mt-2 text-5xl">My papers</h1>
-        <p className="mt-1 text-sm text-muted">
-          Every paper you&apos;ve annotated, taken notes on, starred, queued, or read, with your highlights, comments, and notes.
-        </p>
       </header>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <MyPapers {...props} />
