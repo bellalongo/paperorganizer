@@ -68,7 +68,11 @@ export function SettingsForm({ initial }: { initial: Appearance }) {
                 settings.theme === t ? "border-accent-solid ring-2 ring-accent-solid/40" : "border-line hover:border-faint"
               }`}
             >
-              <span className="block h-10" style={{ background: `linear-gradient(90deg, ${THEME_DEFS[t].ramp.join(", ")})` }} />
+              <span className="flex h-10">
+                {THEME_DEFS[t].ramp.map((c) => (
+                  <span key={c} className="flex-1" style={{ background: c }} />
+                ))}
+              </span>
               <span className="block px-2 py-1.5">{THEME_DEFS[t].label}</span>
             </button>
           ))}

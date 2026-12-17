@@ -182,11 +182,7 @@ function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
       <span className="flex items-center gap-1.5 rounded-full bg-chip py-0.5 pl-2 pr-2.5 ring-1 ring-line" title={breakdown}>
         <span className="font-semibold text-fg">Relevance {paper.relevance}</span>
         <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line" aria-hidden>
-          <span
-            className="block h-full rounded-full"
-            // The theme's colormap, revealed up to the score, so higher relevance reaches further along it.
-            style={{ width: `${paper.relevance}%`, background: "var(--ramp)", backgroundSize: `${(100 / Math.max(paper.relevance, 1)) * 100}% 100%` }}
-          />
+          <span className="block h-full rounded-full bg-accent-solid" style={{ width: `${paper.relevance}%` }} />
         </span>
       </span>
       {paper.reasons.map((r, i) => (

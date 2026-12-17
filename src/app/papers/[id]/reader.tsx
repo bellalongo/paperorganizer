@@ -237,7 +237,7 @@ function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
       </ul>
       {others.length > 0 && (
         <div>
-          <h3 className="mb-1 font-display text-sm font-medium text-muted">Other authors</h3>
+          <h3 className="mb-1 text-sm font-bold text-muted">Other authors</h3>
           <ul className="space-y-0.5">
             {others.map((a) => (
               <li key={a.id} className="flex items-baseline justify-between gap-2">

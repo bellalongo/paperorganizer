@@ -35,21 +35,15 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<div className="h-5" />}>
         <UserBar />
       </Suspense>
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="bubble flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-accent-solid px-7 py-6 text-on-accent">
         <div className="flex items-center gap-3">
-          <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white bubble"
-            style={{ background: "var(--ramp)" }}
-            aria-hidden
-          >
-            <SparkleIcon />
-          </span>
+          <SparkleIcon />
           <div>
-            <h1 className="text-3xl">Paper Organizer</h1>
-            <p className="text-sm text-muted">Today&apos;s astro-ph, ranked by what you care about ✧</p>
+            <h1 className="text-3xl font-black tracking-tight">Paper Organizer</h1>
+            <p className="text-sm opacity-85">Today&apos;s astro-ph, ranked by what you care about</p>
           </div>
         </div>
-        <FetchButton />
+        <FetchButton onBanner />
       </header>
 
       <Suspense fallback={<div className="h-10" />}>
@@ -126,7 +120,7 @@ async function Interests() {
 
       <div className="mt-4 space-y-4 text-sm">
         <div>
-          <p className="font-display text-sm font-medium text-muted">
+          <p className="text-sm font-bold text-muted">
             astro-ph subfields{" "}
             <span className="font-sans text-xs font-normal text-faint">
               {selected.size === 0 ? "· none selected, so fetching all of astro-ph" : "· fetching only these"}
@@ -157,7 +151,7 @@ async function Interests() {
         </div>
 
         <div>
-          <p className="font-display text-sm font-medium text-muted">
+          <p className="text-sm font-bold text-muted">
             Keywords{" "}
             <span className="font-sans text-xs font-normal text-faint">
               · papers mentioning these are ranked higher and highlighted
@@ -296,7 +290,7 @@ function EmptyState({ view, total }: { view: View; total: number }) {
 
 function SparkleIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6 drop-shadow" fill="currentColor">
+    <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0" fill="currentColor" aria-hidden>
       <path d="M12 2.5c.4 3.9 1.6 6.3 3.4 7.6 1.6 1.2 3.5 1.6 6.1 1.9-2.6.3-4.5.7-6.1 1.9-1.8 1.3-3 3.7-3.4 7.6-.4-3.9-1.6-6.3-3.4-7.6C7 12.7 5.1 12.3 2.5 12c2.6-.3 4.5-.7 6.1-1.9C10.4 8.8 11.6 6.4 12 2.5z" />
       <circle cx="19" cy="5" r="1.4" />
       <circle cx="5.5" cy="18.5" r="1" />

@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { RANGES, type Range } from "@/lib/ranges";
 import { fetchPapers } from "./actions";
 
-export function FetchButton() {
+/** `onBanner`: sits on the solid accent banner, so it uses light controls and text in the banner colour. */
+export function FetchButton({ onBanner = false }: { onBanner?: boolean }) {
   const [pending, startTransition] = useTransition();
   const [range, setRange] = useState<Range>("today");
   const [message, setMessage] = useState<string | null>(null);
@@ -17,7 +18,7 @@ export function FetchButton() {
           onChange={(e) => setRange(e.target.value as Range)}
           disabled={pending}
           aria-label="Time range"
-          className="rounded-full border border-line bg-surface py-1.5 pl-4 pr-8"
+          className={`rounded-full border py-1.5 pl-4 pr-8 ${onBanner ? "border-transparent bg-surface text-fg" : "border-line bg-surface"}`}
         >
           {Object.entries(RANGES).map(([key, r]) => (
             <option key={key} value={key}>
@@ -43,13 +44,13 @@ export function FetchButton() {
               }
             })
           }
-          className="rounded-full btn-primary px-4 py-1.5 font-medium disabled:opacity-50"
+          className={`rounded-full px-4 py-1.5 font-bold disabled:opacity-50 ${onBanner ? "bg-surface text-accent hover:bg-panel" : "btn-primary"}`}
         >
           {pending ? "Fetching…" : "Fetch papers"}
         </button>
       </div>
-      {pending && <span className="text-xs text-muted">Asking arXiv…</span>}
-      {message && !pending && <span className="max-w-xs text-right text-xs text-muted">{message}</span>}
+      {pending && <span className={`text-xs ${onBanner ? "opacity-85" : "text-muted"}`}>Asking arXiv…</span>}
+      {message && !pending && <span className={`max-w-xs text-right text-xs ${onBanner ? "opacity-85" : "text-muted"}`}>{message}</span>}
     </div>
   );
 }

@@ -83,7 +83,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
         {q && (
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="font-display text-[13px] font-medium text-accent">{KIND_LABELS[kind]}</p>
+              <p className="text-[13px] font-bold text-accent">{KIND_LABELS[kind]}</p>
               <h1 className="text-3xl font-semibold tracking-tight">{q}</h1>
               <p className="mt-1 text-sm text-muted">
                 {hits.length} paper{hits.length === 1 ? "" : "s"} in your library

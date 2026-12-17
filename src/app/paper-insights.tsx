@@ -67,7 +67,7 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
       <div className="space-y-1.5">
         {keywords.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 font-display text-[13px] font-medium text-accent">Key terms</span>
+            <span className="mr-1 text-[13px] font-bold text-accent">Key terms</span>
             {keywords.map((k) => (
               <Link
                 key={k}
@@ -133,13 +133,13 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
       {/* Summary: AI if available, otherwise the abstract's key sentences */}
       {ai?.summary ? (
         <p className="text-sm leading-relaxed text-fg-2">
-          <span className="mr-1.5 font-display text-[13px] font-medium text-accent">Summary</span>
+          <span className="mr-1.5 text-[13px] font-bold text-accent">Summary</span>
           {ai.summary.join(" ")}
         </p>
       ) : (
         local.keySentences.length > 0 && (
           <p className="text-sm leading-relaxed text-fg-2">
-            <span className="mr-1.5 font-display text-[13px] font-medium text-accent">Key points</span>
+            <span className="mr-1.5 text-[13px] font-bold text-accent">Key points</span>
             {local.keySentences.join(" ")}
             <span
               className="ml-1 text-[11px] text-muted"

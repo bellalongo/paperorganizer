@@ -1,19 +1,15 @@
 import type { Metadata } from "next";
-import { Fredoka, Geist_Mono, Nunito } from "next/font/google";
+import { Geist_Mono, Lato } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { paletteCss } from "@/lib/palettes";
 import { THEMES } from "@/db/schema";
 
-// Rounded, friendly type: Nunito for reading, Fredoka for headings.
-const nunito = Nunito({
-  variable: "--font-nunito",
+const lato = Lato({
+  variable: "--font-lato",
   subsets: ["latin", "latin-ext"],
-});
-
-const fredoka = Fredoka({
-  variable: "--font-fredoka",
-  subsets: ["latin", "latin-ext"],
+  weight: ["300", "400", "700", "900"],
+  style: ["normal", "italic"],
 });
 
 const geistMono = Geist_Mono({
@@ -37,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-palette="classic"
       // The script below may change data-mode/data-theme before React hydrates.
       suppressHydrationWarning
-      className={`${nunito.variable} ${fredoka.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${lato.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
         {/* Apply your saved appearance before first paint (no light/dark flash). Settings page keeps it in sync. */}

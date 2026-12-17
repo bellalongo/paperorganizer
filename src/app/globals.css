@@ -31,8 +31,8 @@
   --color-accent-solid: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-on-accent: var(--on-accent);
-  --font-sans: var(--font-nunito);
-  --font-display: var(--font-fredoka);
+  --font-sans: var(--font-lato);
+  --font-display: var(--font-lato);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -90,7 +90,7 @@
 /* ---------- themes: built from the Paranal colormaps (github.com/granttremblay/Paranal_Colormaps) ----------
  * Generated: each theme takes one colormap. Light mode is tinted paper with the map's darkest ink for text;
  * dark mode is a dusky plum/blue from the map's midtones (never black) with a bright pastel accent.
- * Accents and text pass WCAG AA. --ramp is the colormap itself; --glow-* tint the background bubbles. */
+ * Accents and text pass WCAG AA. --ramp / --glow-* are the colormap itself (currently unused in the UI). */
 :root,
 :root[data-theme="twilight"] {
   --accent: #a45d8f;
@@ -528,23 +528,15 @@
 }
 
 body {
-  /* Soft bubbles of the theme's colours floating behind everything. */
-  background:
-    radial-gradient(34rem 34rem at 8% 4%, color-mix(in srgb, var(--glow-1) 22%, transparent), transparent 65%),
-    radial-gradient(30rem 30rem at 96% 18%, color-mix(in srgb, var(--glow-2) 22%, transparent), transparent 65%),
-    radial-gradient(40rem 40rem at 70% 105%, color-mix(in srgb, var(--glow-1) 16%, transparent), transparent 65%),
-    radial-gradient(22rem 22rem at 30% 60%, color-mix(in srgb, var(--glow-2) 10%, transparent), transparent 65%),
-    var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-nunito), system-ui, sans-serif;
+  font-family: var(--font-lato), system-ui, sans-serif;
   font-size: 15.5px;
 }
 
 h1,
 h2 {
-  font-family: var(--font-fredoka), var(--font-nunito), sans-serif;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
 }
 
@@ -559,9 +551,9 @@ h2 {
     0 2px 4px color-mix(in srgb, var(--accent) 10%, transparent),
     0 18px 40px -14px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-/* Main buttons: a gentle gradient from the accent, with a coloured glow. */
+/* Main buttons: solid accent with a soft coloured shadow. */
 .btn-primary {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent));
+  background: var(--accent);
   color: var(--on-accent);
   box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent);
 }

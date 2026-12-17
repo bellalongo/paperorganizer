@@ -133,7 +133,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
 
               {note && (
                 <div className="mt-3 whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
-                  <span className="mb-1 block font-display text-[13px] font-medium text-faint">Notes</span>
+                  <span className="mb-1 block text-[13px] font-bold text-faint">Notes</span>
                   {note.body}
                 </div>
               )}
