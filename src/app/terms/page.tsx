@@ -74,17 +74,17 @@ async function Results({ searchParams }: PageProps<"/terms">) {
             name="q"
             defaultValue={kind === "term" ? q : ""}
             placeholder="Search a term in your library, e.g. tidal disruption"
-            className="flex-1 rounded-full border border-line bg-bg px-4 py-1.5 text-sm"
+            className="flex-1 rounded-md border border-line bg-bg px-4 py-1.5 text-sm"
           />
           {rangeKey !== "all" && <input type="hidden" name="since" value={rangeKey} />}
-          <button className="rounded-full btn-primary px-4 py-1.5 text-sm font-medium">Search</button>
+          <button className="rounded-md btn-primary px-4 py-1.5 text-sm font-medium">Search</button>
         </form>
 
         {q && (
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[13px] font-bold text-accent">{KIND_LABELS[kind]}</p>
-              <h1 className="text-3xl font-semibold tracking-tight">{q}</h1>
+              <h1 className="text-5xl">{q}</h1>
               <p className="mt-1 text-sm text-muted">
                 {hits.length} paper{hits.length === 1 ? "" : "s"} in your library
                 {range.days && ` since ${sinceText(range.days)}`}
@@ -94,12 +94,12 @@ async function Results({ searchParams }: PageProps<"/terms">) {
             </div>
             {kind === "term" &&
               (isKeyword ? (
-                <span className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent">✓ One of your keywords</span>
+                <span className="rounded-md bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent">✓ One of your keywords</span>
               ) : (
                 <form action={addKeyword}>
                   <input type="hidden" name="value" value={q} />
                   <button
-                    className="rounded-full border border-line px-4 py-1.5 text-sm hover:bg-chip"
+                    className="rounded-md border border-line px-4 py-1.5 text-sm hover:bg-chip"
                     title="Papers mentioning it will rank higher in your feed"
                   >
                     + Add to my keywords
@@ -110,13 +110,13 @@ async function Results({ searchParams }: PageProps<"/terms">) {
         )}
 
         {q && (
-          <nav className="flex w-fit flex-wrap gap-1 rounded-full bg-chip p-1 text-sm" aria-label="Time range">
+          <nav className="flex w-fit flex-wrap gap-1 rounded-md bg-chip p-1 text-sm" aria-label="Time range">
             {RANGES.map((r) => (
               <Link
                 key={r.key}
                 href={`/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(r.key !== "all" && { since: r.key }) })}`}
                 title={r.days ? `Submitted since ${sinceText(r.days)} (counting back from your newest paper)` : "Everything in your library"}
-                className={`rounded-full px-4 py-1 transition ${
+                className={`rounded-md px-4 py-1 transition ${
                   r.key === rangeKey ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
                 }`}
               >
@@ -133,7 +133,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
               <Link
                 key={r.term}
                 href={termHref(r.term)}
-                className="rounded-full bg-chip px-2.5 py-0.5 text-xs text-fg-2 ring-1 ring-line hover:bg-accent-soft hover:text-accent"
+                className="rounded-md bg-chip px-2.5 py-0.5 text-xs text-fg-2 ring-1 ring-line hover:bg-accent-soft hover:text-accent"
               >
                 {r.term} <span className="text-faint">{r.count}</span>
               </Link>
@@ -160,7 +160,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
               <li key={h.id} className="rounded-3xl border border-line bg-surface p-5 bubble">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {h.why.map((w) => (
-                    <span key={w} className="rounded-full bg-yellow-100 px-2 py-0.5 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200">
+                    <span key={w} className="rounded-md bg-yellow-100 px-2 py-0.5 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200">
                       {w}
                     </span>
                   ))}
@@ -169,7 +169,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
                   {h.starred && <Badge>★ Starred</Badge>}
                   <span className="text-faint">{h.publishedAt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
                 </div>
-                <h2 className="mt-2 font-semibold leading-snug">
+                <h2 className="mt-2 font-sans text-base font-bold leading-snug">
                   <Link href={href} className="hover:underline">
                     <MathText text={h.title} renderText={(s) => (kind === "term" ? <Highlight text={s} keywords={[q]} /> : s)} />
                   </Link>
@@ -195,7 +195,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
                     <Link
                       key={k}
                       href={termHref(k)}
-                      className={`rounded-full px-2.5 py-0.5 text-xs ring-1 ${
+                      className={`rounded-md px-2.5 py-0.5 text-xs ring-1 ${
                         k.toLowerCase() === q.toLowerCase()
                           ? "bg-accent-soft text-accent ring-accent-solid/40"
                           : "bg-chip text-fg-2 ring-line hover:bg-accent-soft hover:text-accent"
@@ -225,5 +225,5 @@ async function Results({ searchParams }: PageProps<"/terms">) {
 }
 
 function Badge({ children, tone = "default" }: { children: React.ReactNode; tone?: BadgeTone }) {
-  return <span className={`rounded-full px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
+  return <span className={`rounded-md px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
 }

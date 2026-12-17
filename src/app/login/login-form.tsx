@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { signIn, signUp } from "./actions";
 
 const input =
-  "w-full rounded-full border border-line bg-surface px-4 py-2 text-sm";
+  "w-full rounded-md border border-line bg-surface px-4 py-2 text-sm";
 
 export function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -31,7 +31,7 @@ export function LoginForm() {
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <button
           disabled={pending}
-          className="w-full rounded-full btn-primary py-2 text-sm font-medium disabled:opacity-50"
+          className="w-full rounded-md btn-primary py-2 text-sm font-medium disabled:opacity-50"
         >
           {pending ? "One moment…" : isSignUp ? "Create account" : "Sign in"}
         </button>

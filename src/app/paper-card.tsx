@@ -87,7 +87,7 @@ export function PaperCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span className="font-mono">{paper.id}</span>
             {paper.categories.map((c) => (
-              <span key={c} className={`rounded-full px-2 py-0.5 ${c === paper.primaryCategory ? "bg-line text-fg" : "bg-chip"}`}>
+              <span key={c} className={`rounded-md px-2 py-0.5 ${c === paper.primaryCategory ? "bg-line text-fg" : "bg-chip"}`}>
                 {c}
               </span>
             ))}
@@ -99,7 +99,7 @@ export function PaperCard({
               arXiv ↗
             </a>
             {paper.annotationCount > 0 && (
-              <Link href={href} className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent hover:underline">
+              <Link href={href} className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent hover:underline">
                 {paper.annotationCount} annotation{paper.annotationCount === 1 ? "" : "s"}
               </Link>
             )}
@@ -118,7 +118,7 @@ export function PaperCard({
           </form>
           <form action={toggleQueue.bind(null, paper.id)}>
             <button
-              className={`w-full rounded-full px-2 py-1 text-xs font-medium ${paper.queued ? STATUS.queuedOn : STATUS.queuedOff}`}
+              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${paper.queued ? STATUS.queuedOn : STATUS.queuedOff}`}
               title={paper.queued ? "Remove from your To read list" : "Add to your To read list"}
             >
               {paper.queued ? "✓ To read" : "+ To read"}
@@ -126,7 +126,7 @@ export function PaperCard({
           </form>
           <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
             <button
-              className={`w-full rounded-full px-2 py-1 text-xs font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
+              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
             >
               {isRead ? "✓ Read" : "Mark read"}
             </button>
@@ -178,17 +178,18 @@ function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {rank && <span className="btn-primary rounded-full px-2 py-0.5 font-semibold">#{rank}</span>}
-      <span className="flex items-center gap-1.5 rounded-full bg-chip py-0.5 pl-2 pr-2.5 ring-1 ring-line" title={breakdown}>
+      {rank && <span className="btn-primary rounded-md px-2 py-0.5 font-semibold">#{rank}</span>}
+      <span className="flex items-center gap-1.5 rounded-md bg-chip py-0.5 pl-2 pr-2.5 ring-1 ring-line" title={breakdown}>
         <span className="font-semibold text-fg">Relevance {paper.relevance}</span>
-        <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line" aria-hidden>
-          <span className="block h-full rounded-full bg-accent-solid" style={{ width: `${paper.relevance}%` }} />
+        <span className="font-mono text-[11px] leading-none tracking-tighter text-accent" aria-hidden>
+          {"█".repeat(Math.round(paper.relevance / 10))}
+          <span className="text-line">{"░".repeat(10 - Math.round(paper.relevance / 10))}</span>
         </span>
       </span>
       {paper.reasons.map((r, i) => (
         <span
           key={i}
-          className={`rounded-full px-2 py-0.5 ${
+          className={`rounded-md px-2 py-0.5 ${
             r.kind === "keyword"
               ? "bg-yellow-100 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200"
               : r.kind === "flagged"

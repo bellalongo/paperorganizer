@@ -67,13 +67,13 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
       <div className="space-y-1.5">
         {keywords.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-[13px] font-bold text-accent">Key terms</span>
+            <span className="mr-1 font-mono text-[11px] font-bold text-accent">Key terms:</span>
             {keywords.map((k) => (
               <Link
                 key={k}
                 href={termHref(k)}
                 title={`Papers in your library about “${k}”`}
-                className="rounded-full bg-chip px-2.5 py-0.5 text-xs text-fg-2 ring-1 ring-line hover:bg-accent-soft hover:text-accent hover:ring-accent-solid/40"
+                className="rounded-md bg-chip px-2.5 py-0.5 text-xs text-fg-2 ring-1 ring-line hover:bg-accent-soft hover:text-accent hover:ring-accent-solid/40"
               >
                 {k}
               </Link>
@@ -133,13 +133,13 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
       {/* Summary: AI if available, otherwise the abstract's key sentences */}
       {ai?.summary ? (
         <p className="text-sm leading-relaxed text-fg-2">
-          <span className="mr-1.5 text-[13px] font-bold text-accent">Summary</span>
+          <span className="mr-1.5 font-mono text-[11px] font-bold text-accent">Summary:</span>
           {ai.summary.join(" ")}
         </p>
       ) : (
         local.keySentences.length > 0 && (
           <p className="text-sm leading-relaxed text-fg-2">
-            <span className="mr-1.5 text-[13px] font-bold text-accent">Key points</span>
+            <span className="mr-1.5 font-mono text-[11px] font-bold text-accent">Key points:</span>
             {local.keySentences.join(" ")}
             <span
               className="ml-1 text-[11px] text-muted"
@@ -157,7 +157,7 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
 function MethodRow({ label, kind, items, emptyText }: { label: string; kind: TermKind; items: string[]; emptyText: string }) {
   return (
     <>
-      <dt className="font-medium text-muted">{label}</dt>
+      <dt className="font-mono text-[11px] leading-5 text-muted">{label}</dt>
       <dd className="text-fg-2">
         {items.length ? (
           items.map((item, i) => (

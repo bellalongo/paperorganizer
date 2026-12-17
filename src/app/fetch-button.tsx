@@ -18,7 +18,7 @@ export function FetchButton({ onBanner = false }: { onBanner?: boolean }) {
           onChange={(e) => setRange(e.target.value as Range)}
           disabled={pending}
           aria-label="Time range"
-          className={`rounded-full border py-1.5 pl-4 pr-8 ${onBanner ? "border-transparent bg-surface text-fg" : "border-line bg-surface"}`}
+          className={`rounded-md border py-1.5 pl-4 pr-8 ${onBanner ? "border-transparent bg-surface text-fg" : "border-line bg-surface"}`}
         >
           {Object.entries(RANGES).map(([key, r]) => (
             <option key={key} value={key}>
@@ -44,7 +44,7 @@ export function FetchButton({ onBanner = false }: { onBanner?: boolean }) {
               }
             })
           }
-          className={`rounded-full px-4 py-1.5 font-bold disabled:opacity-50 ${onBanner ? "bg-surface text-accent hover:bg-panel" : "btn-primary"}`}
+          className={`rounded-md px-4 py-1.5 font-bold disabled:opacity-50 ${onBanner ? "bg-surface text-accent hover:bg-panel" : "btn-primary"}`}
         >
           {pending ? "Fetching…" : "Fetch papers"}
         </button>

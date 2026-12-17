@@ -21,7 +21,7 @@ export function AuthorNote({ authorId, initial }: { authorId: number; initial: s
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold">Your note on this author</h2>
+        <h2 className="font-mono text-xs font-bold">Your note on this author</h2>
         <span className="text-xs text-faint">{status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}</span>
       </div>
       <textarea

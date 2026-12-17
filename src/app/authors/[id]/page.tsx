@@ -119,7 +119,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
       <header className="space-y-3 rounded-xl border border-line bg-surface p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className={`text-3xl font-semibold tracking-tight ${mine?.flagged ? "text-amber-700 dark:text-amber-400" : ""}`}>
+            <h1 className={`text-5xl ${mine?.flagged ? "text-amber-700 dark:text-amber-400" : ""}`}>
               {mine?.flagged && "★ "}
               {author.name}
             </h1>
@@ -130,7 +130,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
           </div>
           <form action={toggleAuthorFlag.bind(null, id)}>
             <button
-              className={`rounded-full px-3 py-1.5 text-sm font-medium ${
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
                 mine?.flagged ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200" : "border border-line hover:bg-chip"
               }`}
               title="Flagged authors are highlighted everywhere and boost a paper's relevance"
@@ -154,7 +154,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
                     <Link
                       key={t}
                       href={termHref(t)}
-                      className="rounded-full bg-chip px-2.5 py-0.5 text-xs ring-1 ring-line hover:bg-accent-soft hover:text-accent"
+                      className="rounded-md bg-chip px-2.5 py-0.5 text-xs ring-1 ring-line hover:bg-accent-soft hover:text-accent"
                     >
                       {t}
                     </Link>
@@ -339,7 +339,7 @@ function PaperLine({ paper: p }: { paper: LibraryPaper }) {
 }
 
 function Badge({ children, tone = "default" }: { children: React.ReactNode; tone?: BadgeTone }) {
-  return <span className={`rounded-full px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
+  return <span className={`rounded-md px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
 }
 
 function Section({
@@ -358,7 +358,7 @@ function Section({
   return (
     <section className="space-y-2">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">
+        <h2 className="text-3xl">
           {title} <span className="text-sm font-normal text-faint">{count}</span>
         </h2>
         {action}

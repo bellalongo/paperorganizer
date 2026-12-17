@@ -35,15 +35,29 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<div className="h-5" />}>
         <UserBar />
       </Suspense>
-      <header className="bubble flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-accent-solid px-7 py-6 text-on-accent">
-        <div className="flex items-center gap-3">
-          <SparkleIcon />
-          <div>
-            <h1 className="text-3xl font-black tracking-tight">Paper Organizer</h1>
-            <p className="text-sm opacity-85">Today&apos;s astro-ph, ranked by what you care about</p>
+      <header className="bubble overflow-hidden rounded-3xl border bg-surface">
+        {/* Title bar of an old terminal window */}
+        <div className="flex items-center justify-between border-b-[1.5px] border-[var(--ink)] bg-accent-solid px-4 py-1.5 font-mono text-[11px] text-on-accent">
+          <span className="flex gap-1.5" aria-hidden>
+            <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
+            <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
+            <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
+          </span>
+          <span>~/astro-ph — paper-organizer</span>
+          <span aria-hidden>✦ ✧</span>
+        </div>
+        <div className="relative flex flex-wrap items-center justify-between gap-4 px-7 py-6">
+          <BannerStars />
+          <div className="relative">
+            <h1 className="text-6xl">
+              <span className="text-accent">&gt;</span> Paper Organizer<span className="cursor text-accent">▌</span>
+            </h1>
+            <p className="mt-1 font-mono text-xs text-muted">today&apos;s astro-ph, ranked by what you care about</p>
+          </div>
+          <div className="relative">
+            <FetchButton />
           </div>
         </div>
-        <FetchButton onBanner />
       </header>
 
       <Suspense fallback={<div className="h-10" />}>
@@ -61,7 +75,7 @@ async function UserBar() {
   const user = await requireUser();
   const settings = await getSettings(user.id);
   return (
-    <div className="-mt-4 flex items-center justify-end gap-3 text-xs text-muted">
+    <div className="-mt-4 flex items-center justify-end gap-3 font-mono text-[11px] text-muted">
       <AppearanceSync settings={settings} />
       <Link href="/terms" className="hover:text-fg hover:underline">
         Search terms
@@ -134,7 +148,7 @@ async function Interests() {
                   <form action={toggleCategory.bind(null, c.code)}>
                     <button
                       aria-pressed={on}
-                      className={`rounded-full border px-3 py-0.5 ${
+                      className={`rounded-md border px-3 py-0.5 ${
                         on
                           ? "btn-primary border-transparent"
                           : "border-line bg-surface text-fg-2 hover:border-faint"
@@ -159,10 +173,10 @@ async function Interests() {
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {keywords.map((i) => (
-              <li key={i.id} className="flex items-center rounded-full border border-line bg-surface py-0.5 pl-3 pr-1">
+              <li key={i.id} className="flex items-center rounded-md border border-line bg-surface py-0.5 pl-3 pr-1">
                 {i.value}
                 <form action={removeInterest.bind(null, i.id)}>
-                  <button className="ml-1 rounded-full px-1.5 text-faint hover:text-red-500" aria-label={`Remove ${i.value}`}>
+                  <button className="ml-1 rounded-md px-1.5 text-faint hover:text-red-500" aria-label={`Remove ${i.value}`}>
                     ×
                   </button>
                 </form>
@@ -175,9 +189,9 @@ async function Interests() {
               name="value"
               required
               placeholder="e.g. stellar flares, M dwarfs, JWST"
-              className="flex-1 rounded-full border border-line bg-surface px-4 py-1.5"
+              className="flex-1 rounded-md border border-line bg-surface px-4 py-1.5"
             />
-            <button className="rounded-full btn-primary px-4 py-1.5 font-medium">
+            <button className="rounded-md btn-primary px-4 py-1.5 font-medium">
               Add
             </button>
           </form>
@@ -212,13 +226,13 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
   return (
     <div className="space-y-6">
-      <nav className="flex w-fit flex-wrap gap-1 rounded-full bg-chip p-1 text-sm">
+      <nav className="flex w-fit flex-wrap gap-1 rounded-md bg-chip p-1 font-mono text-xs">
         {VIEWS.map((v) => (
           <Link
             key={v}
             href={v === "new" ? "/" : `/?view=${v}`}
             title={VIEW_HINTS[v]}
-            className={`rounded-full px-4 py-1.5 transition ${
+            className={`rounded-md px-4 py-1.5 transition ${
               v === view ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
             }`}
           >
@@ -266,7 +280,9 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-lg">{title}</h2>
+        <h2 className="text-3xl">
+          <span className="text-accent">*</span> {title}
+        </h2>
         {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
       </div>
       <div className="space-y-3">{children}</div>
@@ -288,12 +304,19 @@ function EmptyState({ view, total }: { view: View; total: number }) {
   return <p className="rounded-3xl border border-dashed border-line p-8 text-center text-sm text-muted">{message}</p>;
 }
 
-function SparkleIcon() {
+/** A few ASCII stars scattered across the banner. */
+function BannerStars() {
+  const stars: [string, string, string][] = [
+    ["*", "8%", "62%"], ["·", "18%", "38%"], ["✦", "12%", "48%"], ["+", "72%", "58%"], ["·", "30%", "70%"],
+    ["✧", "76%", "44%"], ["·", "62%", "66%"], ["*", "84%", "52%"], [".", "22%", "56%"], ["⋆", "58%", "40%"],
+  ];
   return (
-    <svg viewBox="0 0 24 24" className="h-9 w-9 shrink-0" fill="currentColor" aria-hidden>
-      <path d="M12 2.5c.4 3.9 1.6 6.3 3.4 7.6 1.6 1.2 3.5 1.6 6.1 1.9-2.6.3-4.5.7-6.1 1.9-1.8 1.3-3 3.7-3.4 7.6-.4-3.9-1.6-6.3-3.4-7.6C7 12.7 5.1 12.3 2.5 12c2.6-.3 4.5-.7 6.1-1.9C10.4 8.8 11.6 6.4 12 2.5z" />
-      <circle cx="19" cy="5" r="1.4" />
-      <circle cx="5.5" cy="18.5" r="1" />
-    </svg>
+    <div aria-hidden className="pointer-events-none absolute inset-0 font-mono text-accent">
+      {stars.map(([g, top, left], i) => (
+        <span key={i} className={`absolute ${i % 3 === 0 ? "cursor" : ""}`} style={{ top, left, opacity: 0.55, animationDuration: `${1.6 + i * 0.37}s` }}>
+          {g}
+        </span>
+      ))}
+    </div>
   );
 }

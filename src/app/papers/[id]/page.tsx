@@ -68,7 +68,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           ← Feed
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-semibold" title={plainTitle(paper.title)}>
+          <h1 className="truncate font-sans text-base font-bold" title={plainTitle(paper.title)}>
             <MathText text={paper.title} />
           </h1>
           <p className="truncate text-xs text-muted">
@@ -82,7 +82,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           </a>
           <form action={toggleQueue.bind(null, paper.id)}>
             <button
-              className={`rounded-full px-3 py-1 font-medium ${queued ? STATUS.queuedOn : STATUS.queuedOff}`}
+              className={`rounded-md px-3 py-1 font-medium ${queued ? STATUS.queuedOn : STATUS.queuedOff}`}
             >
               {queued ? "✓ To read" : "+ To read"}
             </button>
@@ -94,7 +94,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           </form>
           <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
             <button
-              className={`rounded-full px-3 py-1 font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
+              className={`rounded-md px-3 py-1 font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
             >
               {isRead ? "✓ Read" : "Mark read"}
             </button>

@@ -146,7 +146,7 @@ export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initi
           <>
             <NotesBox paperId={paperId} initial={initialNote} />
             <div className="flex items-baseline justify-between border-t border-line px-4 pb-2 pt-4">
-              <h2 className="text-sm font-semibold">Highlights, comments &amp; sticky notes</h2>
+              <h2 className="font-mono text-xs font-bold">Highlights, comments &amp; sticky notes</h2>
             </div>
             {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
             <ul className="min-h-0 flex-1 space-y-2 overflow-auto px-4 pb-6">
@@ -265,7 +265,7 @@ function FlagButton({ author }: { author: AuthorConnection }) {
 }
 
 function Badge({ children, tone = "default" }: { children: React.ReactNode; tone?: BadgeTone }) {
-  return <span className={`rounded-full px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
+  return <span className={`rounded-md px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
 }
 
 function AnnotationItem({
@@ -401,7 +401,7 @@ function NotesBox({ paperId, initial }: { paperId: string; initial: string }) {
   return (
     <div className="p-4">
       <div className="mb-1.5 flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold">Notes</h2>
+        <h2 className="font-mono text-xs font-bold">Notes</h2>
         <span className="text-xs text-faint">{status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}</span>
       </div>
       <textarea

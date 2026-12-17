@@ -35,19 +35,19 @@ export function SettingsForm({ initial }: { initial: Appearance }) {
   return (
     <section className="space-y-6 rounded-xl border border-line bg-surface p-5">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">Appearance</h2>
+        <h2 className="text-3xl">Appearance</h2>
         <span className="text-xs text-muted">{saved ? "Saved to your account" : ""}</span>
       </div>
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Mode</legend>
-        <div className="inline-flex rounded-full border border-line p-0.5">
+        <div className="inline-flex rounded-md border border-line p-0.5">
           {APPEARANCE_MODES.map((m) => (
             <button
               key={m}
               onClick={() => update({ mode: m })}
               aria-pressed={settings.mode === m}
-              className={`rounded-full px-3 py-1.5 text-sm ${settings.mode === m ? "btn-primary" : "text-fg-2 hover:bg-chip"}`}
+              className={`rounded-md px-3 py-1.5 text-sm ${settings.mode === m ? "btn-primary" : "text-fg-2 hover:bg-chip"}`}
             >
               {MODE_LABELS[m]}
             </button>

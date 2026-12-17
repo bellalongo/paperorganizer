@@ -15,7 +15,7 @@ export default function SettingsPage() {
         <Link href="/" className="text-sm text-muted hover:text-fg">
           ← Feed
         </Link>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Settings</h1>
+        <h1 className="mt-2 text-5xl">Settings</h1>
       </header>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <Settings />
@@ -32,13 +32,13 @@ async function Settings() {
       <AppearanceSync settings={settings} />
       <SettingsForm initial={settings} />
       <section className="space-y-2 rounded-xl border border-line bg-surface p-5">
-        <h2 className="font-semibold">Account</h2>
+        <h2 className="text-3xl">Account</h2>
         <p className="text-sm text-muted">
           Signed in as <span className="text-fg">{user.name || user.email}</span>
           {user.name && <> ({user.email})</>}
         </p>
         <form action={signOut}>
-          <button className="rounded-full border border-line px-4 py-1.5 text-sm hover:bg-chip">Sign out</button>
+          <button className="rounded-md border border-line px-4 py-1.5 text-sm hover:bg-chip">Sign out</button>
         </form>
       </section>
     </>

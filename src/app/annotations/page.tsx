@@ -26,7 +26,7 @@ export default function AnnotationsPage({ searchParams }: PageProps<"/annotation
         <Link href="/" className="text-sm text-muted hover:text-fg">
           ← Feed
         </Link>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">My annotations</h1>
+        <h1 className="mt-2 text-5xl">My annotations</h1>
         <p className="mt-1 text-sm text-muted">Your highlights, comments, sticky notes, and notes, grouped by paper.</p>
       </header>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
@@ -89,7 +89,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
             <Link
               key={s}
               href={s === "recent" ? "/annotations" : `/annotations?sort=${s}`}
-              className={`rounded-full px-2.5 py-1 ${s === sort ? "btn-primary" : "bg-chip text-fg-2 hover:bg-line"}`}
+              className={`rounded-md px-2.5 py-1 ${s === sort ? "btn-primary" : "bg-chip text-fg-2 hover:bg-line"}`}
             >
               {SORTS[s]}
             </Link>
