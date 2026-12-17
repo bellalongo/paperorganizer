@@ -1,6 +1,7 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { isAstroCategory } from "./astro";
 import { scorePaper, type Reason, type ScoredAuthor } from "./relevance";
 
 export const VIEWS = ["new", "starred", "read", "all"] as const;
@@ -19,13 +20,25 @@ const filters: Record<View, SQL | undefined> = {
   all: undefined,
 };
 
+/** Only papers in your selected astro-ph subfields (primary or cross-listed). No selection = everything. */
+async function subfieldFilter(): Promise<SQL | undefined> {
+  const rows = await db
+    .select({ value: schema.interests.value })
+    .from(schema.interests)
+    .where(eq(schema.interests.kind, "category"));
+  const selected = rows.map((r) => r.value).filter(isAstroCategory);
+  if (selected.length === 0) return undefined;
+  return sql`exists (select 1 from json_each(${schema.papers.categories}) where json_each.value in ${selected})`;
+}
+
 /** Papers for a view, with authors attached and ranked by relevance (then newest first). */
-export async function getFeed(view: View, limit = 300): Promise<{ papers: FeedPaper[]; keywords: string[] }> {
+export async function getFeed(view: View, limit = 2000): Promise<{ papers: FeedPaper[]; keywords: string[] }> {
+  const scope = await subfieldFilter();
   const [papers, keywordRows] = await Promise.all([
     db
       .select()
       .from(schema.papers)
-      .where(filters[view])
+      .where(and(filters[view], scope))
       .orderBy(desc(schema.papers.publishedAt))
       .limit(limit),
     db
@@ -82,12 +95,10 @@ export async function getFeed(view: View, limit = 300): Promise<{ papers: FeedPa
 }
 
 export async function getViewCounts(): Promise<Record<View, number>> {
-  const [[n], [s], [r], [a]] = await Promise.all([
-    db.select({ n: count() }).from(schema.papers).where(filters.new),
-    db.select({ n: count() }).from(schema.papers).where(filters.starred),
-    db.select({ n: count() }).from(schema.papers).where(filters.read),
-    db.select({ n: count() }).from(schema.papers),
-  ]);
+  const scope = await subfieldFilter();
+  const [[n], [s], [r], [a]] = await Promise.all(
+    VIEWS.map((v) => db.select({ n: count() }).from(schema.papers).where(and(filters[v], scope))),
+  );
   return { new: n.n, starred: s.n, read: r.n, all: a.n };
 }
 

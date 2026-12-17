@@ -54,7 +54,7 @@ function arxivDate(d: Date) {
 export async function fetchArxivPapers({
   categories,
   days,
-  maxResults = 200,
+  maxResults = 2000,
 }: FetchOptions): Promise<ArxivPaper[]> {
   if (categories.length === 0) return [];
 

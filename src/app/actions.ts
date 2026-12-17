@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq, not } from "drizzle-orm";
+import { and, eq, not } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { syncFromArxiv } from "@/lib/sync";
+import { isAstroCategory } from "@/lib/astro";
 
 export async function fetchTodaysPapers() {
   // arXiv announces papers a day or two after submission, so look back a few days.
@@ -13,11 +14,19 @@ export async function fetchTodaysPapers() {
   return result;
 }
 
-export async function addInterest(formData: FormData) {
-  const kind = formData.get("kind") === "keyword" ? "keyword" : "category";
+export async function addKeyword(formData: FormData) {
   const value = String(formData.get("value") ?? "").trim();
   if (!value) return;
-  await db.insert(schema.interests).values({ kind, value }).onConflictDoNothing();
+  await db.insert(schema.interests).values({ kind: "keyword", value }).onConflictDoNothing();
+  revalidatePath("/");
+}
+
+/** Turn an astro-ph subcategory on or off. None selected means all of astro-ph. */
+export async function toggleCategory(code: string) {
+  if (!isAstroCategory(code)) return;
+  const match = and(eq(schema.interests.kind, "category"), eq(schema.interests.value, code));
+  const deleted = await db.delete(schema.interests).where(match).returning({ id: schema.interests.id });
+  if (deleted.length === 0) await db.insert(schema.interests).values({ kind: "category", value: code });
   revalidatePath("/");
 }
 

@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { asc } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getFeed, getViewCounts, VIEWS, type View } from "@/lib/feed";
-import { addInterest, removeInterest } from "./actions";
+import { addKeyword, removeInterest, toggleCategory } from "./actions";
+import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
 
@@ -16,7 +17,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Paper Organizer</h1>
-          <p className="mt-1 text-sm text-zinc-500">Today&apos;s arXiv, ranked by what you care about.</p>
+          <p className="mt-1 text-sm text-zinc-500">Today&apos;s astro-ph, ranked by what you care about.</p>
         </div>
         <FetchButton />
       </header>
@@ -34,85 +35,109 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
 async function Interests() {
   await connection();
-  const rows = await db.select().from(schema.interests).orderBy(asc(schema.interests.kind), asc(schema.interests.value));
-  const categories = rows.filter((r) => r.kind === "category");
+  const rows = await db.select().from(schema.interests).orderBy(asc(schema.interests.value));
+  const selected = new Set(rows.filter((r) => r.kind === "category").map((r) => r.value));
   const keywords = rows.filter((r) => r.kind === "keyword");
+  const scope =
+    selected.size === 0
+      ? "all of astro-ph"
+      : ASTRO_CATEGORIES.filter((c) => selected.has(c.code)).map((c) => c.code.replace("astro-ph.", "")).join(", ");
 
   return (
     <details
       className="group rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/50"
-      open={categories.length === 0}
+      open={keywords.length === 0}
     >
       <summary className="flex cursor-pointer list-none items-center justify-between text-sm">
         <span>
           <span className="font-medium">Your interests</span>
           <span className="ml-2 text-zinc-500">
-            {categories.length} categor{categories.length === 1 ? "y" : "ies"} · {keywords.length} keyword
-            {keywords.length === 1 ? "" : "s"}
+            {scope} · {keywords.length} keyword{keywords.length === 1 ? "" : "s"}
           </span>
         </span>
         <span className="text-zinc-400 group-open:rotate-180">▾</span>
       </summary>
 
       <div className="mt-4 space-y-4 text-sm">
-        <InterestGroup
-          title="Categories"
-          hint="Which arXiv listings to pull from, e.g. astro-ph.SR, cs.LG"
-          items={categories}
-        />
-        <InterestGroup
-          title="Keywords"
-          hint="Papers mentioning these are ranked higher and highlighted"
-          items={keywords}
-        />
-        <form action={addInterest} className="flex gap-2">
-          <select name="kind" className="rounded-md border border-zinc-300 bg-white px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900">
-            <option value="keyword">keyword</option>
-            <option value="category">category</option>
-          </select>
-          <input
-            name="value"
-            required
-            placeholder="e.g. stellar flares, or astro-ph.SR"
-            className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
-          />
-          <button className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
-            Add
-          </button>
-        </form>
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            astro-ph subfields{" "}
+            <span className="font-normal normal-case tracking-normal text-zinc-400">
+              {selected.size === 0 ? "· none selected, so fetching all of astro-ph" : "· fetching only these"}
+            </span>
+          </p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {ASTRO_CATEGORIES.map((c) => {
+              const on = selected.has(c.code);
+              return (
+                <li key={c.code}>
+                  <form action={toggleCategory.bind(null, c.code)}>
+                    <button
+                      aria-pressed={on}
+                      className={`rounded-full border px-3 py-0.5 ${
+                        on
+                          ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
+                          : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                      }`}
+                      title={c.code}
+                    >
+                      <span className="font-mono text-xs opacity-60">{c.code.replace("astro-ph.", "")}</span> {c.label}
+                    </button>
+                  </form>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            Keywords{" "}
+            <span className="font-normal normal-case tracking-normal text-zinc-400">
+              · papers mentioning these are ranked higher and highlighted
+            </span>
+          </p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5">
+            {keywords.map((i) => (
+              <li key={i.id} className="flex items-center rounded-full border border-zinc-300 bg-white py-0.5 pl-3 pr-1 dark:border-zinc-700 dark:bg-zinc-900">
+                {i.value}
+                <form action={removeInterest.bind(null, i.id)}>
+                  <button className="ml-1 rounded-full px-1.5 text-zinc-400 hover:text-red-500" aria-label={`Remove ${i.value}`}>
+                    ×
+                  </button>
+                </form>
+              </li>
+            ))}
+            {keywords.length === 0 && <li className="text-zinc-400">None yet. Add a few below to get recommendations.</li>}
+          </ul>
+          <form action={addKeyword} className="mt-2 flex gap-2">
+            <input
+              name="value"
+              required
+              placeholder="e.g. stellar flares, M dwarfs, JWST"
+              className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+            />
+            <button className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+              Add
+            </button>
+          </form>
+        </div>
       </div>
     </details>
   );
 }
 
-function InterestGroup({ title, hint, items }: { title: string; hint: string; items: schema.Interest[] }) {
-  return (
-    <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{title}</p>
-      <ul className="mt-1.5 flex flex-wrap gap-1.5">
-        {items.map((i) => (
-          <li key={i.id} className="flex items-center rounded-full border border-zinc-300 bg-white py-0.5 pl-3 pr-1 dark:border-zinc-700 dark:bg-zinc-900">
-            {i.value}
-            <form action={removeInterest.bind(null, i.id)}>
-              <button className="ml-1 rounded-full px-1.5 text-zinc-400 hover:text-red-500" aria-label={`Remove ${i.value}`}>
-                ×
-              </button>
-            </form>
-          </li>
-        ))}
-        {items.length === 0 && <li className="text-zinc-400">{hint}</li>}
-      </ul>
-    </div>
-  );
-}
-
 async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
-  const raw = (await searchParams).view;
+  const params = await searchParams;
+  const raw = params.view;
+  const showAll = params.show === "all";
   const view: View = VIEWS.includes(raw as View) ? (raw as View) : "new";
   const [{ papers, keywords }, counts] = await Promise.all([getFeed(view), getViewCounts()]);
 
   const recommended = view === "new" ? papers.filter((p) => p.score > 0) : [];
   const rest = view === "new" ? papers.filter((p) => p.score === 0) : papers;
+  const REST_LIMIT = 100;
+  const visibleRest = showAll ? rest : rest.slice(0, REST_LIMIT);
 
   return (
     <div className="space-y-6">
@@ -144,12 +169,20 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
       {rest.length > 0 && (
         <Section
-          title={view === "new" ? (recommended.length ? "Everything else in your categories" : "New in your categories") : VIEW_LABELS[view]}
+          title={view === "new" ? (recommended.length ? "Everything else in astro-ph" : "New in astro-ph") : VIEW_LABELS[view]}
           subtitle={view === "new" && keywords.length === 0 ? "Add keywords to get recommendations" : undefined}
         >
-          {rest.map((p) => (
+          {visibleRest.map((p) => (
             <PaperCard key={p.id} paper={p} keywords={keywords} />
           ))}
+          {visibleRest.length < rest.length && (
+            <Link
+              href={`/?${new URLSearchParams({ ...(view !== "new" && { view }), show: "all" })}`}
+              className="block rounded-xl border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 hover:text-zinc-800 dark:border-zinc-700 dark:hover:text-zinc-200"
+            >
+              Show all {rest.length} papers
+            </Link>
+          )}
         </Section>
       )}
     </div>
@@ -171,7 +204,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 function EmptyState({ view, total }: { view: View; total: number }) {
   const message =
     total === 0
-      ? "No papers yet. Add an arXiv category above, then click “Fetch today’s papers”."
+      ? "No papers yet. Click “Fetch today’s papers” to pull the latest astro-ph listings."
       : view === "new"
         ? "You're all caught up. 🎉"
         : view === "starred"

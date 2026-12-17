@@ -16,9 +16,7 @@ export function FetchButton() {
           startTransition(async () => {
             try {
               const r = await fetchTodaysPapers();
-              setMessage(
-                r.categories === 0 ? "Add a category first" : `Fetched ${r.fetched}, ${r.added} new`,
-              );
+              setMessage(`Fetched ${r.fetched}, ${r.added} new`);
             } catch (e) {
               setMessage(e instanceof Error ? e.message : "Fetch failed");
             }

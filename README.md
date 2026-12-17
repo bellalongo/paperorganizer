@@ -1,6 +1,6 @@
 # Paper Organizer
 
-A local app that pulls each day's relevant arXiv papers, lets you write notes on them, and remembers which authors you've read so it can flag the ones you should recognize.
+A local app that pulls each day's astro-ph papers from arXiv, ranks them by relevance to you, lets you write notes on them, and remembers which authors you've read so it can flag the ones you should recognize.
 
 ## Stack
 
@@ -16,7 +16,7 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-Add an arXiv category (e.g. `astro-ph.SR`, `cs.LG`), then click **Fetch today's papers**.
+Click **Fetch today's papers**. By default it pulls all of astro-ph; under **Your interests** you can narrow to specific subfields (SR, EP, GA, CO, HE, IM) and add keywords to rank by.
 
 ## Scripts
 
@@ -40,6 +40,7 @@ src/
   db/schema.ts        tables: papers, authors, paper_authors, notes, interests
   db/index.ts         database client
   lib/arxiv.ts        arXiv API client
+  lib/astro.ts        the astro-ph subfields
   lib/sync.ts         fetch → upsert papers + authors
   lib/relevance.ts    scoring rules (weights live here)
   lib/feed.ts         loads papers + authors, ranks them
