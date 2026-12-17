@@ -1,26 +1,179 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Appearance is driven by two attributes on <html>, set from your account settings:
+ *   data-mode  = light | dark | system   (system follows the OS)
+ *   data-theme = nebula | ocean | aurora | sunset | graphite   (accent colors + background tint)
+ * Tailwind's `dark:` variant follows data-mode instead of only the OS setting.
+ */
+@custom-variant dark {
+  &:where([data-mode="dark"], [data-mode="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-mode="system"], [data-mode="system"] *) {
+      @slot;
+    }
+  }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-chip: var(--chip);
+  --color-accent: var(--accent-text);
+  --color-accent-solid: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* ---------- neutral surfaces ---------- */
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --panel: #f4f4f5;
+  --fg: #18181b;
+  --fg-2: #3f3f46;
+  --muted: #71717a;
+  --faint: #a1a1aa;
+  --line: #e4e4e7;
+  --chip: #f4f4f5;
+  --on-accent: #ffffff;
+}
+
+:root[data-mode="dark"] {
+  --bg: #0b0b0e;
+  --surface: #151519;
+  --panel: #1b1b20;
+  --fg: #f4f4f5;
+  --fg-2: #d4d4d8;
+  --muted: #a1a1aa;
+  --faint: #71717a;
+  --line: #2a2a31;
+  --chip: #222228;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root[data-mode="system"] {
+    --bg: #0b0b0e;
+    --surface: #151519;
+    --panel: #1b1b20;
+    --fg: #f4f4f5;
+    --fg-2: #d4d4d8;
+    --muted: #a1a1aa;
+    --faint: #71717a;
+    --line: #2a2a31;
+    --chip: #222228;
+  }
+}
+
+/* ---------- themes: accent + tint (light values first, dark overrides below) ---------- */
+:root,
+:root[data-theme="nebula"] {
+  --accent: #7c3aed;
+  --accent-text: #6d28d9;
+  --accent-soft: #f5f3ff;
+}
+:root[data-theme="ocean"] {
+  --accent: #0284c7;
+  --accent-text: #0369a1;
+  --accent-soft: #f0f9ff;
+  --bg: #f7fafc;
+}
+:root[data-theme="aurora"] {
+  --accent: #059669;
+  --accent-text: #047857;
+  --accent-soft: #ecfdf5;
+  --bg: #f8faf9;
+}
+:root[data-theme="sunset"] {
+  --accent: #ea580c;
+  --accent-text: #c2410c;
+  --accent-soft: #fff7ed;
+  --bg: #fdfaf6;
+  --surface: #fffdfa;
+}
+:root[data-theme="graphite"] {
+  --accent: #27272a;
+  --accent-text: #27272a;
+  --accent-soft: #f4f4f5;
+}
+
+/* Dark accents need lighter text and darker tints. */
+:root[data-mode="dark"] {
+  --accent-text: #c4b5fd;
+  --accent-soft: #2e1065;
+}
+:root[data-mode="dark"][data-theme="ocean"] {
+  --accent: #0ea5e9;
+  --accent-text: #7dd3fc;
+  --accent-soft: #0c2a3d;
+  --bg: #080c10;
+  --surface: #10161c;
+}
+:root[data-mode="dark"][data-theme="aurora"] {
+  --accent: #10b981;
+  --accent-text: #6ee7b7;
+  --accent-soft: #062b20;
+  --bg: #080d0b;
+  --surface: #101814;
+}
+:root[data-mode="dark"][data-theme="sunset"] {
+  --accent: #f97316;
+  --accent-text: #fdba74;
+  --accent-soft: #3a1a08;
+  --bg: #0e0a08;
+  --surface: #1a1411;
+}
+:root[data-mode="dark"][data-theme="graphite"] {
+  --accent: #e4e4e7;
+  --accent-text: #e4e4e7;
+  --accent-soft: #27272a;
+  --on-accent: #18181b;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="system"] {
+    --accent-text: #c4b5fd;
+    --accent-soft: #2e1065;
+  }
+  :root[data-mode="system"][data-theme="ocean"] {
+    --accent: #0ea5e9;
+    --accent-text: #7dd3fc;
+    --accent-soft: #0c2a3d;
+    --bg: #080c10;
+    --surface: #10161c;
+  }
+  :root[data-mode="system"][data-theme="aurora"] {
+    --accent: #10b981;
+    --accent-text: #6ee7b7;
+    --accent-soft: #062b20;
+    --bg: #080d0b;
+    --surface: #101814;
+  }
+  :root[data-mode="system"][data-theme="sunset"] {
+    --accent: #f97316;
+    --accent-text: #fdba74;
+    --accent-soft: #3a1a08;
+    --bg: #0e0a08;
+    --surface: #1a1411;
+  }
+  :root[data-mode="system"][data-theme="graphite"] {
+    --accent: #e4e4e7;
+    --accent-text: #e4e4e7;
+    --accent-soft: #27272a;
+    --on-accent: #18181b;
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { FeedPaper } from "@/lib/feed";
+import type { LocalDigest } from "@/lib/local-digest";
 import type { Reason } from "@/lib/relevance";
-import { setPaperStatus, toggleAuthorFlag, toggleStar } from "./actions";
 import type { PaperInsights as Insights } from "@/db/schema";
+import { setPaperStatus, toggleAuthorFlag, toggleQueue, toggleStar } from "./actions";
 import { Highlight } from "./highlight";
 import { PaperInsights } from "./paper-insights";
 
@@ -11,57 +12,65 @@ const MAX_AUTHORS = 8;
 export function PaperCard({
   paper,
   keywords,
+  local,
   insights = null,
-  recommended = false,
+  autoFigures = false,
+  rank,
 }: {
   paper: FeedPaper;
   keywords: string[];
+  local: LocalDigest;
   insights?: Insights | null;
-  /** Recommended papers load figures + AI digest automatically. */
-  recommended?: boolean;
+  /** Load figures automatically when the card scrolls into view. */
+  autoFigures?: boolean;
+  /** Position in the Top 5, if it's one. */
+  rank?: number;
 }) {
   const shown = paper.authors.slice(0, MAX_AUTHORS);
   const hidden = paper.authors.slice(MAX_AUTHORS);
   const isRead = paper.status === "read";
+  const href = `/papers/${encodeURIComponent(paper.id)}`;
 
   return (
     <article
-      className={`rounded-xl border border-zinc-200 bg-white p-5 shadow-sm transition dark:border-zinc-800 dark:bg-zinc-900 ${
-        paper.status === "skipped" ? "opacity-50" : ""
-      }`}
+      className={`rounded-xl border bg-surface p-5 shadow-sm transition ${
+        rank ? "border-accent-solid/40 ring-1 ring-accent-solid/15" : "border-line"
+      } ${paper.status === "skipped" ? "opacity-50" : ""}`}
     >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          {paper.reasons.length > 0 && <Reasons reasons={paper.reasons} score={paper.score} />}
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="space-y-2">
+            {(paper.relevance > 0 || rank) && <RelevanceRow paper={paper} rank={rank} />}
 
-          <h3 className="text-[17px] font-semibold leading-snug">
-            <Link href={`/papers/${encodeURIComponent(paper.id)}`} className="hover:underline" title="Open reader">
-              <Highlight text={paper.title} keywords={keywords} />
-            </Link>
-          </h3>
+            <h3 className="text-[17px] font-semibold leading-snug">
+              <Link href={href} className="hover:underline" title="Open reader">
+                <Highlight text={paper.title} keywords={keywords} />
+              </Link>
+            </h3>
 
-          <div className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-            {shown.map((a, i) => (
-              <span key={a.id}>
-                {i > 0 && ", "}
-                <AuthorName author={a} />
-              </span>
-            ))}
-            {hidden.length > 0 && <span className="text-zinc-400"> +{hidden.length} more</span>}
+            <div className="text-sm leading-relaxed text-muted">
+              {shown.map((a, i) => (
+                <span key={a.id}>
+                  {i > 0 && ", "}
+                  <AuthorName author={a} />
+                </span>
+              ))}
+              {hidden.length > 0 && <span className="text-faint"> +{hidden.length} more</span>}
+            </div>
           </div>
 
-          <PaperInsights paperId={paper.id} initial={insights} auto={recommended} />
+          <PaperInsights paperId={paper.id} initial={insights} local={local} auto={autoFigures} />
 
           <details className="group text-sm">
-            <summary className="cursor-pointer list-none text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
+            <summary className="cursor-pointer list-none text-muted hover:text-fg">
               <span className="group-open:hidden">Show abstract ▾</span>
               <span className="hidden group-open:inline">Hide abstract ▴</span>
             </summary>
-            <p className="mt-2 leading-relaxed text-zinc-700 dark:text-zinc-300">
+            <p className="mt-2 leading-relaxed text-fg-2">
               <Highlight text={paper.abstract} keywords={keywords} />
             </p>
             {hidden.length > 0 && (
-              <div className="mt-2 text-zinc-500">
+              <div className="mt-2 text-muted">
                 Also by:{" "}
                 {hidden.map((a, i) => (
                   <span key={a.id}>
@@ -73,58 +82,63 @@ export function PaperCard({
             )}
           </details>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span className="font-mono">{paper.id}</span>
             {paper.categories.map((c) => (
-              <span
-                key={c}
-                className={`rounded px-1.5 py-0.5 ${
-                  c === paper.primaryCategory
-                    ? "bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100"
-                    : "bg-zinc-100 dark:bg-zinc-800"
-                }`}
-              >
+              <span key={c} className={`rounded px-1.5 py-0.5 ${c === paper.primaryCategory ? "bg-line text-fg" : "bg-chip"}`}>
                 {c}
               </span>
             ))}
             <span>{paper.publishedAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-            <Link href={`/papers/${encodeURIComponent(paper.id)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+            <Link href={href} className="font-medium text-accent hover:underline">
               Read &amp; annotate
             </Link>
             <a href={paper.absUrl} target="_blank" rel="noreferrer" className="hover:underline">
               arXiv ↗
             </a>
             {paper.annotationCount > 0 && (
-              <Link href={`/papers/${encodeURIComponent(paper.id)}`} className="rounded bg-yellow-100 px-1.5 py-0.5 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200">
-                🖍 {paper.annotationCount}
+              <Link href={href} className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent hover:underline">
+                {paper.annotationCount} annotation{paper.annotationCount === 1 ? "" : "s"}
               </Link>
             )}
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          <form action={toggleStar.bind(null, paper.id)}>
+        <div className="flex w-[6.5rem] shrink-0 flex-col items-stretch gap-1.5 text-center">
+          <form action={toggleStar.bind(null, paper.id)} className="self-end">
             <button
-              className={`text-xl leading-none ${paper.starred ? "text-amber-500" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600"}`}
+              className={`text-xl leading-none ${paper.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`}
               aria-label={paper.starred ? "Unstar" : "Star"}
               title={paper.starred ? "Unstar" : "Star"}
             >
               {paper.starred ? "★" : "☆"}
             </button>
           </form>
+          <form action={toggleQueue.bind(null, paper.id)}>
+            <button
+              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${
+                paper.queued
+                  ? "bg-accent-soft text-accent ring-1 ring-accent-solid/30"
+                  : "bg-accent-solid text-on-accent hover:opacity-90"
+              }`}
+              title={paper.queued ? "Remove from your To read list" : "Add to your To read list"}
+            >
+              {paper.queued ? "✓ To read" : "+ To read"}
+            </button>
+          </form>
           <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
             <button
-              className={`rounded-md px-2.5 py-1 text-xs font-medium ${
+              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${
                 isRead
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
-                  : "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  : "border border-line hover:bg-chip"
               }`}
             >
               {isRead ? "✓ Read" : "Mark read"}
             </button>
           </form>
           <form action={setPaperStatus.bind(null, paper.id, paper.status === "skipped" ? "new" : "skipped")}>
-            <button className="px-2.5 py-1 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200">
+            <button className="w-full px-2 py-1 text-xs text-faint hover:text-fg">
               {paper.status === "skipped" ? "Unskip" : "Skip"}
             </button>
           </form>
@@ -138,7 +152,7 @@ function AuthorName({ author }: { author: FeedPaper["authors"][number] }) {
   const style = author.flagged
     ? "font-semibold text-amber-700 dark:text-amber-400"
     : author.readCount > 0
-      ? "font-medium text-zinc-900 underline decoration-dotted underline-offset-2 dark:text-zinc-100"
+      ? "font-medium text-fg underline decoration-dotted underline-offset-2"
       : "";
   const title = author.flagged
     ? "Flagged: someone you should recognize. Click to unflag."
@@ -156,13 +170,30 @@ function AuthorName({ author }: { author: FeedPaper["authors"][number] }) {
   );
 }
 
-function Reasons({ reasons, score }: { reasons: Reason[]; score: number }) {
+function reasonText(r: Reason) {
+  if (r.kind === "keyword") return `${r.keyword}${r.inTitle ? " (in title)" : ""}`;
+  if (r.kind === "flagged") return `★ ${r.name}`;
+  return `read before: ${r.name}${r.count > 1 ? ` ×${r.count}` : ""}`;
+}
+
+function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
+  const breakdown = [
+    `Relevance ${paper.relevance}/100 (${paper.score} pts)`,
+    ...paper.reasons.map((r) => `+${r.points}  ${reasonText(r)}`),
+    "",
+    "Keyword in title +3, in abstract +1, flagged author +5, author you've read +2.",
+  ].join("\n");
+
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      <span className="rounded-full bg-zinc-900 px-2 py-0.5 font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900" title="Relevance score">
-        {score}
+      {rank && <span className="rounded-full bg-accent-solid px-2 py-0.5 font-semibold text-on-accent">#{rank}</span>}
+      <span className="flex items-center gap-1.5 rounded-full bg-chip py-0.5 pl-2 pr-2.5 ring-1 ring-line" title={breakdown}>
+        <span className="font-semibold text-fg">Relevance {paper.relevance}</span>
+        <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line" aria-hidden>
+          <span className="block h-full rounded-full bg-accent-solid" style={{ width: `${paper.relevance}%` }} />
+        </span>
       </span>
-      {reasons.map((r, i) => (
+      {paper.reasons.map((r, i) => (
         <span
           key={i}
           className={`rounded-full px-2 py-0.5 ${
@@ -173,9 +204,7 @@ function Reasons({ reasons, score }: { reasons: Reason[]; score: number }) {
                 : "bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200"
           }`}
         >
-          {r.kind === "keyword" && <>{r.keyword}{r.inTitle && " · title"}</>}
-          {r.kind === "flagged" && <>★ {r.name}</>}
-          {r.kind === "read" && <>read before: {r.name}{r.count > 1 && ` ×${r.count}`}</>}
+          {reasonText(r)}
         </span>
       ))}
     </div>

@@ -119,6 +119,8 @@ export const userPapers = sqliteTable(
     status: text("status", { enum: ["new", "read", "skipped"] }).notNull().default("new"),
     starred: integer("starred", { mode: "boolean" }).notNull().default(false),
     readAt: integer("read_at", { mode: "timestamp" }),
+    /** Set when you add the paper to your "To read" list; cleared when you read or remove it. */
+    queuedAt: integer("queued_at", { mode: "timestamp" }),
     ...timestamps,
   },
   (t) => [primaryKey({ columns: [t.userId, t.paperId] })],

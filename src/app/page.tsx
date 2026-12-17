@@ -7,22 +7,31 @@ import { addKeyword, removeInterest, toggleCategory } from "./actions";
 import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { requireUser } from "@/lib/session";
 import { getCachedInsights } from "@/lib/insights";
+import { getLocalDigests } from "@/lib/digests";
 import { signOut } from "./login/actions";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
 
-const VIEW_LABELS: Record<View, string> = { new: "To read", starred: "Starred", read: "Read", all: "All" };
+const VIEW_LABELS: Record<View, string> = { new: "Inbox", queue: "To read", starred: "Starred", read: "Read", all: "All" };
+const VIEW_HINTS: Record<View, string> = {
+  new: "Everything you haven't read or skipped yet, in your subfields",
+  queue: "Papers you've added with “+ To read”",
+  starred: "Papers you starred",
+  read: "Papers you've marked read",
+  all: "Every fetched paper in your subfields",
+};
+const TOP_N = 5;
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-5 py-10">
+    <main className="mx-auto w-full max-w-4xl space-y-6 px-5 py-10">
       <Suspense fallback={<div className="h-5" />}>
         <UserBar />
       </Suspense>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Paper Organizer</h1>
-          <p className="mt-1 text-sm text-zinc-500">Today&apos;s astro-ph, ranked by what you care about.</p>
+          <p className="mt-1 text-sm text-muted">Today&apos;s astro-ph, ranked by what you care about.</p>
         </div>
         <FetchButton />
       </header>
@@ -70,14 +79,22 @@ async function Interests() {
 
   return (
     <details
-      className="group rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/50"
+      className="group rounded-xl border border-line bg-panel px-4 py-3"
       open={keywords.length === 0}
     >
       <summary className="flex cursor-pointer list-none items-center justify-between text-sm">
         <span>
           <span className="font-medium">Your interests</span>
-          <span className="ml-2 text-zinc-500">
-            {scope} · {keywords.length} keyword{keywords.length === 1 ? "" : "s"}
+          <span className="ml-2 text-muted">
+            {scope} ·{" "}
+            {keywords.length === 0 ? (
+              "no keywords yet"
+            ) : (
+              <>
+                {keywords.length === 1 ? "keyword" : "keywords"}:{" "}
+                <span className="text-fg-2">{keywords.map((k) => k.value).join(", ")}</span>
+              </>
+            )}
           </span>
         </span>
         <span className="text-zinc-400 group-open:rotate-180">▾</span>
@@ -160,53 +177,63 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
   const user = await requireUser();
   const [{ papers, keywords }, counts] = await Promise.all([getFeed(user.id, view), getViewCounts(user.id)]);
 
-  const recommended = view === "new" ? papers.filter((p) => p.score > 0) : [];
-  const rest = view === "new" ? papers.filter((p) => p.score === 0) : papers;
+  const isInbox = view === "new";
+  const matches = isInbox ? papers.filter((p) => p.score > 0) : [];
+  const top = matches.slice(0, TOP_N);
+  const moreMatches = matches.slice(TOP_N);
+  const rest = isInbox ? papers.filter((p) => p.score === 0) : papers;
   const REST_LIMIT = 100;
   const visibleRest = showAll ? rest : rest.slice(0, REST_LIMIT);
-  // Already-generated figures/digests render immediately; the rest load on demand.
-  const insights = await getCachedInsights([...recommended, ...visibleRest].map((p) => p.id));
+  const onScreen = [...matches, ...visibleRest];
+  // Already-generated figures/digests render immediately; the rest load as you scroll.
+  const [insights, digests] = await Promise.all([getCachedInsights(onScreen.map((p) => p.id)), getLocalDigests(onScreen)]);
+  // Figures load automatically for matches and for lists you built; on demand for the rest of the inbox.
+  const card = (p: (typeof papers)[number], opts: { rank?: number; autoFigures?: boolean } = {}) => (
+    <PaperCard key={p.id} paper={p} keywords={keywords} insights={insights.get(p.id)} local={digests.get(p.id)!} {...opts} />
+  );
 
   return (
     <div className="space-y-6">
-      <nav className="flex gap-1 border-b border-zinc-200 text-sm dark:border-zinc-800">
+      <nav className="flex gap-1 border-b border-line text-sm">
         {VIEWS.map((v) => (
           <Link
             key={v}
             href={v === "new" ? "/" : `/?view=${v}`}
+            title={VIEW_HINTS[v]}
             className={`-mb-px border-b-2 px-3 py-2 ${
-              v === view
-                ? "border-zinc-900 font-medium text-zinc-900 dark:border-zinc-100 dark:text-zinc-100"
-                : "border-transparent text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+              v === view ? "border-accent-solid font-medium text-fg" : "border-transparent text-muted hover:text-fg"
             }`}
           >
-            {VIEW_LABELS[v]} <span className="text-zinc-400">{counts[v]}</span>
+            {VIEW_LABELS[v]} <span className="text-faint">{counts[v]}</span>
           </Link>
         ))}
       </nav>
+      <p className="-mt-3 text-xs text-muted">{VIEW_HINTS[view]}.</p>
 
       {papers.length === 0 && <EmptyState view={view} total={counts.all} />}
 
-      {recommended.length > 0 && (
-        <Section title="Recommended for you" subtitle="Matched your keywords or authors you know">
-          {recommended.map((p) => (
-            <PaperCard key={p.id} paper={p} keywords={keywords} insights={insights.get(p.id)} recommended />
-          ))}
+      {top.length > 0 && (
+        <Section title={`Top ${top.length} for you`} subtitle="Highest relevance to your keywords and the authors you know">
+          {top.map((p, i) => card(p, { rank: i + 1, autoFigures: true }))}
+        </Section>
+      )}
+
+      {moreMatches.length > 0 && (
+        <Section title="More matches" subtitle={`${moreMatches.length} more papers matched your interests`}>
+          {moreMatches.map((p) => card(p, { autoFigures: true }))}
         </Section>
       )}
 
       {rest.length > 0 && (
         <Section
-          title={view === "new" ? (recommended.length ? "Everything else in astro-ph" : "New in astro-ph") : VIEW_LABELS[view]}
-          subtitle={view === "new" && keywords.length === 0 ? "Add keywords to get recommendations" : undefined}
+          title={isInbox ? (matches.length ? "Everything else" : "New in astro-ph") : VIEW_LABELS[view]}
+          subtitle={isInbox && keywords.length === 0 ? "Add keywords to get a Top 5" : undefined}
         >
-          {visibleRest.map((p) => (
-            <PaperCard key={p.id} paper={p} keywords={keywords} insights={insights.get(p.id)} />
-          ))}
+          {visibleRest.map((p) => card(p, { autoFigures: !isInbox }))}
           {visibleRest.length < rest.length && (
             <Link
               href={`/?${new URLSearchParams({ ...(view !== "new" && { view }), show: "all" })}`}
-              className="block rounded-xl border border-dashed border-zinc-300 p-4 text-center text-sm text-zinc-500 hover:text-zinc-800 dark:border-zinc-700 dark:hover:text-zinc-200"
+              className="block rounded-xl border border-dashed border-line p-4 text-center text-sm text-muted hover:text-fg"
             >
               Show all {rest.length} papers
             </Link>
@@ -222,7 +249,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
     <section className="space-y-3">
       <div className="flex items-baseline justify-between">
         <h2 className="font-semibold">{title}</h2>
-        {subtitle && <p className="text-xs text-zinc-500">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
       </div>
       <div className="space-y-3">{children}</div>
     </section>
@@ -234,9 +261,11 @@ function EmptyState({ view, total }: { view: View; total: number }) {
     total === 0
       ? "No papers yet. Click “Fetch papers” to pull the latest astro-ph listings."
       : view === "new"
-        ? "You're all caught up. 🎉"
-        : view === "starred"
+        ? "You're all caught up."
+        : view === "queue"
+          ? "Your To read list is empty. Click “+ To read” on any paper to save it here."
+          : view === "starred"
           ? "No starred papers yet. Click ☆ on a paper to save it here."
           : "Nothing here yet.";
-  return <p className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">{message}</p>;
+  return <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">{message}</p>;
 }

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, not } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { isAstroCategory } from "@/lib/astro";
 import { getInterests } from "@/lib/feed";
@@ -49,12 +49,32 @@ export async function removeInterest(id: number) {
 export async function setPaperStatus(paperId: string, status: "new" | "read" | "skipped") {
   const user = await requireUser();
   const readAt = status === "read" ? new Date() : null;
+  // Reading or skipping a paper takes it off your "To read" list.
+  const queue = status === "new" ? {} : { queuedAt: null };
   await db
     .insert(schema.userPapers)
     .values({ userId: user.id, paperId, status, readAt })
     .onConflictDoUpdate({
       target: [schema.userPapers.userId, schema.userPapers.paperId],
-      set: { status, readAt, updatedAt: new Date() },
+      set: { status, readAt, ...queue, updatedAt: new Date() },
+    });
+  revalidatePath("/", "layout");
+}
+
+/** Add to / remove from your "To read" list. Adding also un-reads/un-skips it. */
+export async function toggleQueue(paperId: string) {
+  const user = await requireUser();
+  const now = new Date();
+  await db
+    .insert(schema.userPapers)
+    .values({ userId: user.id, paperId, queuedAt: now })
+    .onConflictDoUpdate({
+      target: [schema.userPapers.userId, schema.userPapers.paperId],
+      set: {
+        queuedAt: sql`case when ${schema.userPapers.queuedAt} is null then ${now.getTime() / 1000 | 0} else null end`,
+        status: sql`case when ${schema.userPapers.queuedAt} is null then 'new' else ${schema.userPapers.status} end`,
+        updatedAt: now,
+      },
     });
   revalidatePath("/", "layout");
 }
