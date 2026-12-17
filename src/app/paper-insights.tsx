@@ -7,6 +7,7 @@ import type { PaperInsights as Insights } from "@/db/schema";
 import { pickFigures, type PickedFigure } from "@/lib/figures";
 import type { LocalDigest } from "@/lib/local-digest";
 import { termHref, type TermKind } from "@/lib/terms";
+import { FigureViewer } from "./figure-viewer";
 import { MathText } from "./math-text";
 
 type Props = {
@@ -181,6 +182,15 @@ const tidyCaption = (c: string) => c.replace(/\$\s+([,.;:)\]-])/g, "$$$1").repla
  */
 function FigureThumb({ role, figure }: PickedFigure) {
   const [open, setOpen] = useState(false);
+  // Clicking opens the zoomable viewer (instead of a new tab).
+  const [viewing, setViewing] = useState(false);
+  const view = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; // let ⌘-click open a tab
+    e.preventDefault();
+    clearTimeout(timer.current);
+    setOpen(false);
+    setViewing(true);
+  };
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = () => {
     clearTimeout(timer.current);
@@ -205,11 +215,13 @@ function FigureThumb({ role, figure }: PickedFigure) {
         href={figure.imageUrl}
         target="_blank"
         rel="noreferrer"
+        onClick={view}
         onMouseEnter={show}
         onMouseLeave={hide}
         onFocus={show}
         onBlur={hide}
-        className="group block overflow-hidden rounded-lg border-[1.5px] border-line bg-white transition hover:-translate-y-0.5 hover:border-[var(--ink)] hover:shadow-[3px_3px_0_0_var(--ink)]"
+        title="Click to zoom"
+        className="group block cursor-zoom-in overflow-hidden rounded-lg border-[1.5px] border-line bg-white transition hover:-translate-y-0.5 hover:border-[var(--ink)] hover:shadow-[3px_3px_0_0_var(--ink)]"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures, mix of PNG and SVG */}
         <img
@@ -241,7 +253,7 @@ function FigureThumb({ role, figure }: PickedFigure) {
                   </button>
                 </span>
               </div>
-              <a href={figure.imageUrl} target="_blank" rel="noreferrer" title="Open full size" className="block min-h-0 shrink bg-white">
+              <a href={figure.imageUrl} onClick={view} title="Click to zoom" className="block min-h-0 shrink cursor-zoom-in bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures */}
                 <img src={figure.imageUrl} alt="" className="mx-auto max-h-[58vh] w-full object-contain p-4" />
               </a>
@@ -254,6 +266,7 @@ function FigureThumb({ role, figure }: PickedFigure) {
           </div>,
           document.body,
         )}
+      {viewing && <FigureViewer figure={figure} role={role} caption={tidyCaption(figure.caption)} onClose={() => setViewing(false)} />}
     </>
   );
 }
