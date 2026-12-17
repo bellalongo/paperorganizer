@@ -8,6 +8,13 @@
       "when": 1797477287375,
       "tag": "0000_giant_glorian",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797480537305,
+      "tag": "0001_previous_husk",
+      "breakpoints": true
     }
   ]
 }

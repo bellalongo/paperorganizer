@@ -5,6 +5,7 @@ A local app that pulls each day's astro-ph papers from arXiv, ranks them by rele
 ## Stack
 
 - **Next.js 16** (App Router, TypeScript, Tailwind)
+- **Better Auth** for email/password accounts
 - **SQLite** via **Drizzle ORM** + `@libsql/client`. All data lives in `data/papers.db` (git-ignored). Back up that one file to keep your notes.
 - **arXiv API** (Atom feed, parsed with `fast-xml-parser`)
 
@@ -12,9 +13,11 @@ A local app that pulls each day's astro-ph papers from arXiv, ranks them by rele
 
 ```bash
 npm install
-# the database (data/papers.db) is created automatically on first start
-npm run dev          # http://localhost:3000
+cp .env.example .env.local   # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+npm run dev                  # http://localhost:3000
 ```
+
+The database (`data/papers.db`) is created and migrated automatically on start. Create an account on the login page; every account has its own reading status, stars, flagged authors, keywords, and notes, while papers themselves are shared.
 
 Click **Fetch today's papers**. By default it pulls all of astro-ph; under **Your interests** you can narrow to specific subfields (SR, EP, GA, CO, HE, IM) and add keywords to rank by.
 
@@ -37,7 +40,10 @@ curl -X POST "http://localhost:3000/api/sync?range=today"   # or 3d, week
 
 ```
 src/
-  db/schema.ts        tables: papers, authors, paper_authors, notes, interests
+  db/schema.ts        shared: papers, authors · per account: user_papers, user_authors, notes, interests
+  db/auth-schema.ts   Better Auth tables (generated)
+  lib/auth.ts         auth config · lib/session.ts requireUser()
+  proxy.ts            redirects signed-out visitors to /login
   db/index.ts         database client
   lib/arxiv.ts        arXiv API client
   lib/astro.ts        the astro-ph subfields

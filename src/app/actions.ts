@@ -3,58 +3,82 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, not } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { syncFromArxiv } from "@/lib/sync";
 import { isAstroCategory } from "@/lib/astro";
+import { getInterests } from "@/lib/feed";
 import { isRange, type Range } from "@/lib/ranges";
+import { requireUser } from "@/lib/session";
+import { syncFromArxiv } from "@/lib/sync";
 
 export async function fetchPapers(range: Range) {
+  const user = await requireUser();
+  const { categories } = await getInterests(user.id);
   // Already-saved papers are skipped, so overlapping ranges are harmless.
-  const result = await syncFromArxiv({ range: isRange(range) ? range : "today" });
+  const result = await syncFromArxiv({ range: isRange(range) ? range : "today", subfields: categories });
   revalidatePath("/");
   return result;
 }
 
 export async function addKeyword(formData: FormData) {
+  const user = await requireUser();
   const value = String(formData.get("value") ?? "").trim();
   if (!value) return;
-  await db.insert(schema.interests).values({ kind: "keyword", value }).onConflictDoNothing();
+  await db.insert(schema.interests).values({ userId: user.id, kind: "keyword", value }).onConflictDoNothing();
   revalidatePath("/");
 }
 
 /** Turn an astro-ph subcategory on or off. None selected means all of astro-ph. */
 export async function toggleCategory(code: string) {
+  const user = await requireUser();
   if (!isAstroCategory(code)) return;
-  const match = and(eq(schema.interests.kind, "category"), eq(schema.interests.value, code));
+  const match = and(
+    eq(schema.interests.userId, user.id),
+    eq(schema.interests.kind, "category"),
+    eq(schema.interests.value, code),
+  );
   const deleted = await db.delete(schema.interests).where(match).returning({ id: schema.interests.id });
-  if (deleted.length === 0) await db.insert(schema.interests).values({ kind: "category", value: code });
+  if (deleted.length === 0) await db.insert(schema.interests).values({ userId: user.id, kind: "category", value: code });
   revalidatePath("/");
 }
 
 export async function removeInterest(id: number) {
-  await db.delete(schema.interests).where(eq(schema.interests.id, id));
+  const user = await requireUser();
+  await db.delete(schema.interests).where(and(eq(schema.interests.id, id), eq(schema.interests.userId, user.id)));
   revalidatePath("/");
 }
 
-export async function setPaperStatus(id: string, status: "new" | "read" | "skipped") {
+export async function setPaperStatus(paperId: string, status: "new" | "read" | "skipped") {
+  const user = await requireUser();
+  const readAt = status === "read" ? new Date() : null;
   await db
-    .update(schema.papers)
-    .set({ status, readAt: status === "read" ? new Date() : null })
-    .where(eq(schema.papers.id, id));
+    .insert(schema.userPapers)
+    .values({ userId: user.id, paperId, status, readAt })
+    .onConflictDoUpdate({
+      target: [schema.userPapers.userId, schema.userPapers.paperId],
+      set: { status, readAt, updatedAt: new Date() },
+    });
   revalidatePath("/");
 }
 
-export async function toggleStar(id: string) {
+export async function toggleStar(paperId: string) {
+  const user = await requireUser();
   await db
-    .update(schema.papers)
-    .set({ starred: not(schema.papers.starred) })
-    .where(eq(schema.papers.id, id));
+    .insert(schema.userPapers)
+    .values({ userId: user.id, paperId, starred: true })
+    .onConflictDoUpdate({
+      target: [schema.userPapers.userId, schema.userPapers.paperId],
+      set: { starred: not(schema.userPapers.starred), updatedAt: new Date() },
+    });
   revalidatePath("/");
 }
 
 export async function toggleAuthorFlag(authorId: number) {
+  const user = await requireUser();
   await db
-    .update(schema.authors)
-    .set({ flagged: not(schema.authors.flagged) })
-    .where(eq(schema.authors.id, authorId));
+    .insert(schema.userAuthors)
+    .values({ userId: user.id, authorId, flagged: true })
+    .onConflictDoUpdate({
+      target: [schema.userAuthors.userId, schema.userAuthors.authorId],
+      set: { flagged: not(schema.userAuthors.flagged), updatedAt: new Date() },
+    });
   revalidatePath("/");
 }

@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { connection } from "next/server";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getFeed, getViewCounts, VIEWS, type View } from "@/lib/feed";
 import { addKeyword, removeInterest, toggleCategory } from "./actions";
 import { ASTRO_CATEGORIES } from "@/lib/astro";
+import { requireUser } from "@/lib/session";
+import { signOut } from "./login/actions";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
 
@@ -14,6 +15,9 @@ const VIEW_LABELS: Record<View, string> = { new: "To read", starred: "Starred", 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 px-5 py-10">
+      <Suspense fallback={<div className="h-5" />}>
+        <UserBar />
+      </Suspense>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Paper Organizer</h1>
@@ -33,9 +37,25 @@ export default function Home({ searchParams }: PageProps<"/">) {
   );
 }
 
+async function UserBar() {
+  const user = await requireUser();
+  return (
+    <div className="-mt-4 flex items-center justify-end gap-3 text-xs text-zinc-500">
+      <span>{user.name || user.email}</span>
+      <form action={signOut}>
+        <button className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">Sign out</button>
+      </form>
+    </div>
+  );
+}
+
 async function Interests() {
-  await connection();
-  const rows = await db.select().from(schema.interests).orderBy(asc(schema.interests.value));
+  const user = await requireUser();
+  const rows = await db
+    .select()
+    .from(schema.interests)
+    .where(eq(schema.interests.userId, user.id))
+    .orderBy(asc(schema.interests.value));
   const selected = new Set(rows.filter((r) => r.kind === "category").map((r) => r.value));
   const keywords = rows.filter((r) => r.kind === "keyword");
   const scope =
@@ -132,7 +152,8 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
   const raw = params.view;
   const showAll = params.show === "all";
   const view: View = VIEWS.includes(raw as View) ? (raw as View) : "new";
-  const [{ papers, keywords }, counts] = await Promise.all([getFeed(view), getViewCounts()]);
+  const user = await requireUser();
+  const [{ papers, keywords }, counts] = await Promise.all([getFeed(user.id, view), getViewCounts(user.id)]);
 
   const recommended = view === "new" ? papers.filter((p) => p.score > 0) : [];
   const rest = view === "new" ? papers.filter((p) => p.score === 0) : papers;

@@ -15,16 +15,12 @@ export const normalizeName = (name: string) =>
     .trim();
 
 /**
- * Pull recent astro-ph papers from arXiv and store them. Existing papers keep your status/notes.
- * Uses your selected astro-ph subcategories, or all of astro-ph if none are selected.
+ * Pull astro-ph papers from arXiv and store them. Papers and authors are shared by all accounts;
+ * personal state (read/starred/notes) lives in separate tables and is never touched here.
+ * `subfields`: astro-ph subfields to fetch; empty = all of astro-ph.
  */
-export async function syncFromArxiv({ range = "today" }: { range?: Range } = {}) {
-  const cats = await db
-    .select({ value: schema.interests.value })
-    .from(schema.interests)
-    .where(eq(schema.interests.kind, "category"));
-
-  const selected = cats.map((c) => c.value).filter(isAstroCategory);
+export async function syncFromArxiv({ range = "today", subfields = [] }: { range?: Range; subfields?: string[] } = {}) {
+  const selected = subfields.filter(isAstroCategory);
   const categories = selected.length > 0 ? selected : [ALL_ASTRO];
 
   const days = RANGES[range].days;

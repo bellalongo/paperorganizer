@@ -8,96 +8,120 @@ export const VIEWS = ["new", "starred", "read", "all"] as const;
 export type View = (typeof VIEWS)[number];
 
 export type FeedPaper = schema.Paper & {
+  status: "new" | "read" | "skipped";
+  starred: boolean;
   authors: ScoredAuthor[];
   score: number;
   reasons: Reason[];
 };
 
+const { papers, userPapers, userAuthors, paperAuthors, authors, interests } = schema;
+
+// A paper with no user_papers row counts as "new" and unstarred.
+const status = sql<"new" | "read" | "skipped">`coalesce(${userPapers.status}, 'new')`;
+const starred = sql<boolean>`coalesce(${userPapers.starred}, 0)`.mapWith(Boolean);
+
 const filters: Record<View, SQL | undefined> = {
-  new: eq(schema.papers.status, "new"),
-  starred: eq(schema.papers.starred, true),
-  read: eq(schema.papers.status, "read"),
+  new: sql`${status} = 'new'`,
+  starred: sql`${starred} = 1`,
+  read: sql`${status} = 'read'`,
   all: undefined,
 };
 
-/** Only papers in your selected astro-ph subfields (primary or cross-listed). No selection = everything. */
-async function subfieldFilter(): Promise<SQL | undefined> {
+/** Left join that attaches this user's state to each paper. */
+const withUserState = (userId: string) =>
+  and(eq(userPapers.paperId, papers.id), eq(userPapers.userId, userId));
+
+export async function getInterests(userId: string) {
   const rows = await db
-    .select({ value: schema.interests.value })
-    .from(schema.interests)
-    .where(eq(schema.interests.kind, "category"));
-  const selected = rows.map((r) => r.value).filter(isAstroCategory);
-  if (selected.length === 0) return undefined;
-  return sql`exists (select 1 from json_each(${schema.papers.categories}) where json_each.value in ${selected})`;
+    .select({ kind: interests.kind, value: interests.value })
+    .from(interests)
+    .where(eq(interests.userId, userId));
+  return {
+    keywords: rows.filter((r) => r.kind === "keyword").map((r) => r.value),
+    categories: rows.filter((r) => r.kind === "category").map((r) => r.value).filter(isAstroCategory),
+  };
+}
+
+/** Only papers in the selected astro-ph subfields (primary or cross-listed). No selection = everything. */
+function subfieldFilter(categories: string[]): SQL | undefined {
+  if (categories.length === 0) return undefined;
+  return sql`exists (select 1 from json_each(${papers.categories}) where json_each.value in ${categories})`;
 }
 
 /** Papers for a view, with authors attached and ranked by relevance (then newest first). */
-export async function getFeed(view: View, limit = 2000): Promise<{ papers: FeedPaper[]; keywords: string[] }> {
-  const scope = await subfieldFilter();
-  const [papers, keywordRows] = await Promise.all([
-    db
-      .select()
-      .from(schema.papers)
-      .where(and(filters[view], scope))
-      .orderBy(desc(schema.papers.publishedAt))
-      .limit(limit),
-    db
-      .select({ value: schema.interests.value })
-      .from(schema.interests)
-      .where(eq(schema.interests.kind, "keyword")),
-  ]);
-  const keywords = keywordRows.map((k) => k.value);
-  if (papers.length === 0) return { papers: [], keywords };
+export async function getFeed(
+  userId: string,
+  view: View,
+  limit = 2000,
+): Promise<{ papers: FeedPaper[]; keywords: string[] }> {
+  const { keywords, categories } = await getInterests(userId);
 
-  const ids = papers.map((p) => p.id);
+  const rows = await db
+    .select({ paper: papers, status, starred })
+    .from(papers)
+    .leftJoin(userPapers, withUserState(userId))
+    .where(and(filters[view], subfieldFilter(categories)))
+    .orderBy(desc(papers.publishedAt))
+    .limit(limit);
+  if (rows.length === 0) return { papers: [], keywords };
+
   const authorRows = await db
     .select({
-      paperId: schema.paperAuthors.paperId,
-      id: schema.authors.id,
-      name: schema.authors.name,
-      flagged: schema.authors.flagged,
+      paperId: paperAuthors.paperId,
+      id: authors.id,
+      name: authors.name,
+      flagged: sql<boolean>`coalesce(${userAuthors.flagged}, 0)`.mapWith(Boolean),
     })
-    .from(schema.paperAuthors)
-    .innerJoin(schema.authors, eq(schema.authors.id, schema.paperAuthors.authorId))
-    .where(inArray(schema.paperAuthors.paperId, ids))
-    .orderBy(asc(schema.paperAuthors.position));
+    .from(paperAuthors)
+    .innerJoin(authors, eq(authors.id, paperAuthors.authorId))
+    .leftJoin(userAuthors, and(eq(userAuthors.authorId, authors.id), eq(userAuthors.userId, userId)))
+    .where(inArray(paperAuthors.paperId, rows.map((r) => r.paper.id)))
+    .orderBy(asc(paperAuthors.position));
 
-  // How many papers you've marked read, per author (only for authors on screen).
+  // How many papers this user has marked read, per author (only for authors on screen).
   const authorIds = [...new Set(authorRows.map((a) => a.id))];
   const readCounts = new Map<number, number>();
   for (const chunk of chunks(authorIds, 500)) {
-    const rows = await db
-      .select({ authorId: schema.paperAuthors.authorId, n: count() })
-      .from(schema.paperAuthors)
-      .innerJoin(schema.papers, eq(schema.papers.id, schema.paperAuthors.paperId))
-      .where(and(inArray(schema.paperAuthors.authorId, chunk), eq(schema.papers.status, "read")))
-      .groupBy(schema.paperAuthors.authorId);
-    for (const r of rows) readCounts.set(r.authorId, r.n);
+    const counts = await db
+      .select({ authorId: paperAuthors.authorId, n: count() })
+      .from(paperAuthors)
+      .innerJoin(userPapers, eq(userPapers.paperId, paperAuthors.paperId))
+      .where(and(inArray(paperAuthors.authorId, chunk), eq(userPapers.userId, userId), eq(userPapers.status, "read")))
+      .groupBy(paperAuthors.authorId);
+    for (const c of counts) readCounts.set(c.authorId, c.n);
   }
 
   const byPaper = new Map<string, typeof authorRows>();
   for (const a of authorRows) byPaper.set(a.paperId, [...(byPaper.get(a.paperId) ?? []), a]);
 
-  const feed = papers.map((p) => {
-    const isRead = p.status === "read";
-    const authors = (byPaper.get(p.id) ?? []).map(({ id, name, flagged }) => ({
+  const feed = rows.map(({ paper, status, starred }) => {
+    const isRead = status === "read";
+    const list = (byPaper.get(paper.id) ?? []).map(({ id, name, flagged }) => ({
       id,
       name,
       flagged,
       // Don't count this paper itself toward "you've read this author".
       readCount: (readCounts.get(id) ?? 0) - (isRead ? 1 : 0),
     }));
-    return { ...p, authors, ...scorePaper(p, authors, keywords) };
+    return { ...paper, status, starred, authors: list, ...scorePaper(paper, list, keywords) };
   });
 
   feed.sort((a, b) => b.score - a.score || b.publishedAt.getTime() - a.publishedAt.getTime());
   return { papers: feed, keywords };
 }
 
-export async function getViewCounts(): Promise<Record<View, number>> {
-  const scope = await subfieldFilter();
+export async function getViewCounts(userId: string): Promise<Record<View, number>> {
+  const { categories } = await getInterests(userId);
+  const scope = subfieldFilter(categories);
   const [[n], [s], [r], [a]] = await Promise.all(
-    VIEWS.map((v) => db.select({ n: count() }).from(schema.papers).where(and(filters[v], scope))),
+    VIEWS.map((v) =>
+      db
+        .select({ n: count() })
+        .from(papers)
+        .leftJoin(userPapers, withUserState(userId))
+        .where(and(filters[v], scope)),
+    ),
   );
   return { new: n.n, starred: s.n, read: r.n, all: a.n };
 }
