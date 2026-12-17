@@ -1,6 +1,6 @@
 /**
  * A faint ASCII starfield behind every page, like an old terminal screensaver: twinkling stars plus
- * the occasional shooting star (a dotted trail, no gradients). Positions come from a fixed seed, so
+ * two occasional shooting stars in the margins. Positions come from a fixed seed, so
  * server and client render the same thing and nothing jumps between pages.
  */
 import type { CSSProperties } from "react";
@@ -30,13 +30,11 @@ const STARS = Array.from({ length: 190 }, () => {
   };
 });
 
-// Each shooting star crosses part of the screen once per cycle, at different times.
-const SHOOTERS = Array.from({ length: 5 }, (_, i) => ({
-  top: 4 + r() * 50,
-  left: -5 + r() * 60,
-  duration: 9 + r() * 10,
-  delay: i * 3.1 + r() * 2,
-}));
+// Two shooting stars, in the side margins so the cards don't hide them; each crosses once per cycle.
+const SHOOTERS = [
+  { top: 10, left: 1, duration: 16, delay: 4 },
+  { top: 52, left: 79, duration: 21, delay: 12 },
+];
 
 export function Starfield() {
   return (
@@ -60,31 +58,19 @@ export function Starfield() {
           {s.glyph}
         </span>
       ))}
-    </div>
-  );
-}
-
-/** Shooting stars fly over the page (they can't be clicked, and each is visible for about a second). */
-export function ShootingStars() {
-  return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
       {SHOOTERS.map((s, i) => (
         <span
           key={`shoot-${i}`}
           className="shooting-star"
           style={{
-            top: `${s.top.toFixed(2)}%`,
-            left: `${s.left.toFixed(2)}%`,
-            animationDuration: `${s.duration.toFixed(2)}s`,
-            animationDelay: `${s.delay.toFixed(2)}s`,
+            top: `${s.top}%`,
+            left: `${s.left}%`,
+            animationDuration: `${s.duration}s`,
+            animationDelay: `${s.delay}s`,
           }}
         >
-          {[0.08, 0.14, 0.2, 0.28, 0.36, 0.46, 0.58, 0.72, 0.86].map((o, j) => (
-            <span key={j} style={{ opacity: o }}>
-              {j < 5 ? "·" : "•"}
-            </span>
-          ))}
-          <span className="text-accent text-[22px] leading-none">✦</span>
+          <span className="shooting-tail" />
+          <span className="shooting-head" />
         </span>
       ))}
     </div>

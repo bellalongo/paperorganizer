@@ -4,7 +4,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 import { paletteCss } from "@/lib/palettes";
 import { THEMES } from "@/db/schema";
-import { ShootingStars, Starfield } from "./starfield";
+import { Starfield } from "./starfield";
 
 // Retro terminal type: Space Mono for all text, VT323 (pixel) for headings.
 const spaceMono = Space_Mono({
@@ -46,7 +46,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="relative isolate flex min-h-full flex-col">
         <Starfield />
         {children}
-        <ShootingStars />
       </body>
     </html>
   );
