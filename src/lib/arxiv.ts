@@ -65,16 +65,63 @@ export async function fetchArxivPapers({
     query = `(${query}) AND submittedDate:[${arxivDate(from)} TO ${arxivDate(now)}]`;
   }
 
-  const params = new URLSearchParams({
+  return queryApi({
     search_query: query,
     sortBy: "submittedDate",
     sortOrder: "descending",
     start: "0",
     max_results: String(maxResults),
   });
+}
 
-  const res = await fetch(`${ARXIV_API}?${params}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`arXiv API returned ${res.status}`);
+/**
+ * Today's listing, exactly as arXiv announced it (new submissions + cross-lists, no replacements).
+ * The search API filters by submission date, which lags the daily announcement, so we take the
+ * ids from the RSS feed and then look up full metadata.
+ */
+export async function fetchTodaysListing(categories: string[]): Promise<ArxivPaper[]> {
+  // RSS accepts "astro-ph" for the whole archive, or "astro-ph.SR+astro-ph.EP" for subfields.
+  const feedName = categories.map((c) => c.replace(/\.\*$/, "")).join("+");
+  const res = await politeFetch(`https://rss.arxiv.org/rss/${feedName}`);
+
+  const items: { link?: string; "arxiv:announce_type"?: string }[] =
+    rssParser.parse(await res.text())?.rss?.channel?.item ?? [];
+  const ids = items
+    .filter((i) => ["new", "cross"].includes(String(i["arxiv:announce_type"] ?? "").trim()))
+    .map((i) => String(i.link ?? "").split("/abs/")[1])
+    .filter(Boolean);
+
+  const papers: ArxivPaper[] = [];
+  for (let i = 0; i < ids.length; i += BATCH) {
+    if (i > 0) await sleep(3000); // arXiv asks for 3 s between API calls
+    const batch = ids.slice(i, i + BATCH);
+    papers.push(...(await queryApi({ id_list: batch.join(","), max_results: String(batch.length) })));
+  }
+  return papers;
+}
+
+/** fetch that backs off when arXiv says it's busy (429/503), honoring Retry-After. */
+async function politeFetch(url: string, attempts = 4): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.ok) return res;
+    const busy = res.status === 429 || res.status === 503;
+    if (!busy || attempt >= attempts) {
+      throw new Error(
+        busy ? "arXiv is rate-limiting requests right now. Try again in a minute." : `arXiv returned ${res.status}`,
+      );
+    }
+    const retryAfter = Number(res.headers.get("retry-after"));
+    await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 30) * 1000 : 3000 * 2 ** attempt);
+  }
+}
+
+const BATCH = 200;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const rssParser = new XMLParser({ isArray: (name) => name === "item" });
+
+async function queryApi(params: Record<string, string>): Promise<ArxivPaper[]> {
+  const res = await politeFetch(`${ARXIV_API}?${new URLSearchParams(params)}`);
 
   const feed = parser.parse(await res.text())?.feed;
   const entries: AtomEntry[] = feed?.entry ?? [];

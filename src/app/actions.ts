@@ -5,11 +5,11 @@ import { and, eq, not } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { syncFromArxiv } from "@/lib/sync";
 import { isAstroCategory } from "@/lib/astro";
+import { isRange, type Range } from "@/lib/ranges";
 
-export async function fetchTodaysPapers() {
-  // arXiv announces papers a day or two after submission, so look back a few days.
-  // Already-saved papers are skipped, so overlap is harmless.
-  const result = await syncFromArxiv({ days: 3 });
+export async function fetchPapers(range: Range) {
+  // Already-saved papers are skipped, so overlapping ranges are harmless.
+  const result = await syncFromArxiv({ range: isRange(range) ? range : "today" });
   revalidatePath("/");
   return result;
 }

@@ -1,8 +1,9 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { fetchArxivPapers } from "./arxiv";
+import { fetchArxivPapers, fetchTodaysListing } from "./arxiv";
 import { ALL_ASTRO, isAstroCategory } from "./astro";
+import { RANGES, type Range } from "./ranges";
 
 export const normalizeName = (name: string) =>
   name
@@ -17,7 +18,7 @@ export const normalizeName = (name: string) =>
  * Pull recent astro-ph papers from arXiv and store them. Existing papers keep your status/notes.
  * Uses your selected astro-ph subcategories, or all of astro-ph if none are selected.
  */
-export async function syncFromArxiv({ days = 1 }: { days?: number } = {}) {
+export async function syncFromArxiv({ range = "today" }: { range?: Range } = {}) {
   const cats = await db
     .select({ value: schema.interests.value })
     .from(schema.interests)
@@ -26,7 +27,8 @@ export async function syncFromArxiv({ days = 1 }: { days?: number } = {}) {
   const selected = cats.map((c) => c.value).filter(isAstroCategory);
   const categories = selected.length > 0 ? selected : [ALL_ASTRO];
 
-  const fetched = await fetchArxivPapers({ categories, days });
+  const days = RANGES[range].days;
+  const fetched = days ? await fetchArxivPapers({ categories, days }) : await fetchTodaysListing(categories);
 
   let added = 0;
   for (const p of fetched) {
@@ -81,5 +83,5 @@ export async function syncFromArxiv({ days = 1 }: { days?: number } = {}) {
     });
   }
 
-  return { fetched: fetched.length, added, categories };
+  return { fetched: fetched.length, added, categories, range };
 }

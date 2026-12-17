@@ -204,7 +204,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
 function EmptyState({ view, total }: { view: View; total: number }) {
   const message =
     total === 0
-      ? "No papers yet. Click “Fetch today’s papers” to pull the latest astro-ph listings."
+      ? "No papers yet. Click “Fetch papers” to pull the latest astro-ph listings."
       : view === "new"
         ? "You're all caught up. 🎉"
         : view === "starred"

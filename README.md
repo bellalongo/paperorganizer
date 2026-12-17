@@ -30,7 +30,7 @@ Click **Fetch today's papers**. By default it pulls all of astro-ph; under **You
 Sync without the UI (e.g. from a daily cron):
 
 ```bash
-curl -X POST "http://localhost:3000/api/sync?days=1"
+curl -X POST "http://localhost:3000/api/sync?range=today"   # or 3d, week
 ```
 
 ## Layout
