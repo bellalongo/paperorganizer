@@ -625,3 +625,14 @@ body {
     transform: scale(0.94) translateY(6px);
   }
 }
+
+/* Fetch status pop-up in the corner. */
+.toast-in {
+  animation: toast-in 180ms ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
