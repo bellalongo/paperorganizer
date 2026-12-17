@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { PaperInsights as Insights } from "@/db/schema";
 import { pickFigures } from "@/lib/figures";
 import type { LocalDigest } from "@/lib/local-digest";
+import { termHref, type TermKind } from "@/lib/terms";
 
 type Props = {
   paperId: string;
@@ -67,17 +69,22 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-accent">Key terms</span>
             {keywords.map((k) => (
-              <span key={k} className="rounded-full bg-chip px-2 py-0.5 text-xs text-fg-2 ring-1 ring-line">
+              <Link
+                key={k}
+                href={termHref(k)}
+                title={`Papers in your library about “${k}”`}
+                className="rounded-full bg-chip px-2.5 py-0.5 text-xs text-fg-2 ring-1 ring-line hover:bg-accent-soft hover:text-accent hover:ring-accent-solid/40"
+              >
                 {k}
-              </span>
+              </Link>
             ))}
           </div>
         )}
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-          <MethodRow label="Methods" items={methods.approach} emptyText="Not detected" />
-          <MethodRow label="ML" items={methods.machineLearning} emptyText="None" />
-          <MethodRow label="Data" items={methods.data} emptyText={ai ? "Theoretical / none named" : "No named survey or telescope"} />
-          <MethodRow label="Software" items={software} emptyText="None named" />
+          <MethodRow label="Methods" kind="method" items={methods.approach} emptyText="Not detected" />
+          <MethodRow label="ML" kind="ml" items={methods.machineLearning} emptyText="None" />
+          <MethodRow label="Data" kind="data" items={methods.data} emptyText={ai ? "Theoretical / none named" : "No named survey or telescope"} />
+          <MethodRow label="Software" kind="software" items={software} emptyText="None named" />
         </dl>
       </div>
 
@@ -147,11 +154,24 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
   );
 }
 
-function MethodRow({ label, items, emptyText }: { label: string; items: string[]; emptyText: string }) {
+function MethodRow({ label, kind, items, emptyText }: { label: string; kind: TermKind; items: string[]; emptyText: string }) {
   return (
     <>
       <dt className="font-medium text-muted">{label}</dt>
-      <dd className="text-fg-2">{items.length ? items.join(" · ") : <span className="text-faint">{emptyText}</span>}</dd>
+      <dd className="text-fg-2">
+        {items.length ? (
+          items.map((item, i) => (
+            <span key={item}>
+              {i > 0 && <span className="text-faint"> · </span>}
+              <Link href={termHref(item, kind)} className="hover:text-accent hover:underline" title={`Papers in your library using ${item}`}>
+                {item}
+              </Link>
+            </span>
+          ))
+        ) : (
+          <span className="text-faint">{emptyText}</span>
+        )}
+      </dd>
     </>
   );
 }

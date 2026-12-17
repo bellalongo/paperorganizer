@@ -46,8 +46,10 @@ Pick a range (Today, Last 3 days, Last week) and click **Fetch papers**. By defa
 - **To read**: your reading list. Click **+ To read** on any paper; marking it read takes it off the list.
 - **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move, drag its corner to resize), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
 - **Author pages**: click any author name. Shows their institution and research areas (from [OpenAlex](https://openalex.org), matched by name; only the name is sent), themes in their papers, your private note on them, your annotations on their papers, their first-author vs co-authored papers, and their latest arXiv papers.
+- **Key terms**: click a key term, method, or software name on any paper (or use **Search terms** in the top bar) to see every paper in your library about it, ranked by how central the term is, with the terms that often come with it. One click adds it to your keywords.
 - **My annotations**: everything you've marked, grouped by paper, sortable.
-- **Settings**: light/dark/system mode, color theme, and highlight palette (including a colorblind-safe one).
+- **Settings**: light/dark/system mode, a color theme built from the [Paranal colormaps](https://github.com/granttremblay/Paranal_Colormaps) (Twilight, Dawn, Morning, Daylight, Noon, Dusk, Sunset, Midnight), and highlight palette (including a colorblind-safe one).
+- Titles and abstracts render their LaTeX ($z\sim7$, H$\alpha$) with KaTeX. Reading status is color-coded: green = read, orange = to read.
 
 ## Scripts
 
@@ -101,4 +103,5 @@ drizzle/              generated SQL migrations
 - [x] Sticky notes, comment markers in the margin, highlight palettes
 - [x] Authors tab in the reader; settings with light/dark mode and themes
 - [x] Author pages: institution, research areas, papers, your notes
+- [x] Clickable key terms / methods → papers about them; LaTeX titles; Paranal themes
 - [ ] Render LaTeX in titles

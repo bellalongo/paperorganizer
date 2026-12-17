@@ -189,24 +189,48 @@ const authorCache = new Map<string, { at: number; papers: ArxivPaper[] }>();
  */
 export async function fetchAuthorRecent(name: string, max = 12): Promise<ArxivPaper[]> {
   const ascii = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
-  const parts = ascii(name).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+  const tokens = (s: string) => ascii(s).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+  const parts = tokens(name);
   if (parts.length === 0) return [];
   const surname = parts.at(-1)!;
-  const initial = parts[0][0];
-  const key = `${surname}_${initial}`.toLowerCase();
+  const first = parts.length > 1 ? parts[0] : "";
+  const initial = first[0]?.toLowerCase() ?? "";
+  const key = `${surname}_${first}`.toLowerCase();
 
   const hit = authorCache.get(key);
   if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.papers;
 
-  const query = parts.length > 1 ? `au:${surname}_${initial}` : `au:${surname}`;
-  const papers = (await queryApi({ search_query: query, sortBy: "submittedDate", sortOrder: "descending", max_results: String(max * 2) }))
-    .filter((p) =>
-      p.authors.some((a) => {
-        const ap = ascii(a).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
-        return ap.at(-1)?.toLowerCase() === surname.toLowerCase() && (parts.length === 1 || ap[0]?.[0]?.toLowerCase() === initial.toLowerCase());
-      }),
-    )
-    .slice(0, max);
+  // arXiv's "au:Surname_I" form only matches authors recorded exactly as "I. Surname", so it misses
+  // most recent papers (which list "John E. Surname"). Search the surname, narrow by first name
+  // when we have one, and check surname + first initial ourselves.
+  const sameAuthor = (a: string, initialsOnly = false) => {
+    const ap = tokens(a);
+    if (ap.at(-1)?.toLowerCase() !== surname.toLowerCase()) return false;
+    if (!initial) return true;
+    if (ap[0]?.[0]?.toLowerCase() !== initial) return false;
+    if (initialsOnly) return ap[0].length === 1;
+    return ap[0].length === 1 || ap[0].toLowerCase() === first.toLowerCase();
+  };
+  const params = (q: string, n: number) => ({ search_query: q, sortBy: "submittedDate", sortOrder: "descending", max_results: String(n) });
+
+  const byId = new Map<string, ArxivPaper>();
+  const fullFirst = first.length > 1;
+  const primary = await queryApi(params(fullFirst ? `au:${surname} AND au:${first}` : `au:${surname}`, fullFirst ? max * 2 : 100));
+  for (const p of primary) if (p.authors.some((a) => sameAuthor(a))) byId.set(p.id, p);
+
+  // Papers that only give their initial ("J. Surname") don't match the first-name search.
+  if (fullFirst && byId.size < max) {
+    try {
+      await sleep(3000); // arXiv asks for 3 s between API requests
+      for (const p of await queryApi(params(`au:${surname}`, 100))) {
+        if (!byId.has(p.id) && p.authors.some((a) => sameAuthor(a, true))) byId.set(p.id, p);
+      }
+    } catch {
+      // Rate-limited on the second request: the first-name results are still useful.
+    }
+  }
+
+  const papers = [...byId.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime()).slice(0, max);
   authorCache.set(key, { at: Date.now(), papers });
   return papers;
 }

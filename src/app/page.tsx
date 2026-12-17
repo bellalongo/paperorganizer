@@ -23,6 +23,11 @@ const VIEW_HINTS: Record<View, string> = {
   all: "Every fetched paper in your subfields",
 };
 const TOP_N = 5;
+/** To read is orange and Read is green everywhere, so the tab counts match the buttons. */
+const TAB_COUNT: Partial<Record<View, string>> = {
+  queue: "text-orange-600 dark:text-orange-300",
+  read: "text-emerald-600 dark:text-emerald-300",
+};
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
@@ -33,6 +38,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Paper Organizer</h1>
+          <div className="mt-2 h-1.5 w-28 rounded-full" style={{ background: "var(--ramp)" }} aria-hidden />
           <p className="mt-1 text-sm text-muted">Today&apos;s astro-ph, ranked by what you care about.</p>
         </div>
         <FetchButton />
@@ -42,7 +48,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <Interests />
       </Suspense>
 
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading papers…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted">Loading papers…</p>}>
         <Feed searchParams={searchParams} />
       </Suspense>
     </main>
@@ -55,6 +61,9 @@ async function UserBar() {
   return (
     <div className="-mt-4 flex items-center justify-end gap-3 text-xs text-muted">
       <AppearanceSync settings={settings} />
+      <Link href="/terms" className="hover:text-fg hover:underline">
+        Search terms
+      </Link>
       <Link href="/annotations" className="hover:text-fg hover:underline">
         My annotations
       </Link>
@@ -86,7 +95,7 @@ async function Interests() {
 
   return (
     <details
-      className="group rounded-xl border border-line bg-panel px-4 py-3"
+      className="group rounded-3xl border border-line bg-panel px-5 py-4"
       open={keywords.length === 0}
     >
       <summary className="flex cursor-pointer list-none items-center justify-between text-sm">
@@ -104,14 +113,14 @@ async function Interests() {
             )}
           </span>
         </span>
-        <span className="text-zinc-400 group-open:rotate-180">▾</span>
+        <span className="text-faint transition group-open:rotate-180">▾</span>
       </summary>
 
       <div className="mt-4 space-y-4 text-sm">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">
             astro-ph subfields{" "}
-            <span className="font-normal normal-case tracking-normal text-zinc-400">
+            <span className="font-normal normal-case tracking-normal text-faint">
               {selected.size === 0 ? "· none selected, so fetching all of astro-ph" : "· fetching only these"}
             </span>
           </p>
@@ -125,8 +134,8 @@ async function Interests() {
                       aria-pressed={on}
                       className={`rounded-full border px-3 py-0.5 ${
                         on
-                          ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                          : "border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                          ? "border-accent-solid bg-accent-solid text-on-accent"
+                          : "border-line bg-surface text-fg-2 hover:border-faint"
                       }`}
                       title={c.code}
                     >
@@ -140,33 +149,33 @@ async function Interests() {
         </div>
 
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">
             Keywords{" "}
-            <span className="font-normal normal-case tracking-normal text-zinc-400">
+            <span className="font-normal normal-case tracking-normal text-faint">
               · papers mentioning these are ranked higher and highlighted
             </span>
           </p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
             {keywords.map((i) => (
-              <li key={i.id} className="flex items-center rounded-full border border-zinc-300 bg-white py-0.5 pl-3 pr-1 dark:border-zinc-700 dark:bg-zinc-900">
+              <li key={i.id} className="flex items-center rounded-full border border-line bg-surface py-0.5 pl-3 pr-1">
                 {i.value}
                 <form action={removeInterest.bind(null, i.id)}>
-                  <button className="ml-1 rounded-full px-1.5 text-zinc-400 hover:text-red-500" aria-label={`Remove ${i.value}`}>
+                  <button className="ml-1 rounded-full px-1.5 text-faint hover:text-red-500" aria-label={`Remove ${i.value}`}>
                     ×
                   </button>
                 </form>
               </li>
             ))}
-            {keywords.length === 0 && <li className="text-zinc-400">None yet. Add a few below to get recommendations.</li>}
+            {keywords.length === 0 && <li className="text-faint">None yet. Add a few below to get recommendations.</li>}
           </ul>
           <form action={addKeyword} className="mt-2 flex gap-2">
             <input
               name="value"
               required
               placeholder="e.g. stellar flares, M dwarfs, JWST"
-              className="flex-1 rounded-md border border-zinc-300 bg-white px-3 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+              className="flex-1 rounded-full border border-line bg-surface px-4 py-1.5"
             />
-            <button className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+            <button className="rounded-full bg-accent-solid px-4 py-1.5 font-medium text-on-accent hover:opacity-90">
               Add
             </button>
           </form>
@@ -201,21 +210,21 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
 
   return (
     <div className="space-y-6">
-      <nav className="flex gap-1 border-b border-line text-sm">
+      <nav className="flex w-fit flex-wrap gap-1 rounded-full bg-chip p-1 text-sm">
         {VIEWS.map((v) => (
           <Link
             key={v}
             href={v === "new" ? "/" : `/?view=${v}`}
             title={VIEW_HINTS[v]}
-            className={`-mb-px border-b-2 px-3 py-2 ${
-              v === view ? "border-accent-solid font-medium text-fg" : "border-transparent text-muted hover:text-fg"
+            className={`rounded-full px-4 py-1.5 transition ${
+              v === view ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
             }`}
           >
-            {VIEW_LABELS[v]} <span className="text-faint">{counts[v]}</span>
+            {VIEW_LABELS[v]} <span className={TAB_COUNT[v] ?? "text-faint"}>{counts[v]}</span>
           </Link>
         ))}
       </nav>
-      <p className="-mt-3 text-xs text-muted">{VIEW_HINTS[view]}.</p>
+      <p className="-mt-3 pl-4 text-xs text-muted">{VIEW_HINTS[view]}.</p>
 
       {papers.length === 0 && <EmptyState view={view} total={counts.all} />}
 
@@ -240,7 +249,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
           {visibleRest.length < rest.length && (
             <Link
               href={`/?${new URLSearchParams({ ...(view !== "new" && { view }), show: "all" })}`}
-              className="block rounded-xl border border-dashed border-line p-4 text-center text-sm text-muted hover:text-fg"
+              className="block rounded-3xl border border-dashed border-line p-4 text-center text-sm text-muted hover:text-fg"
             >
               Show all {rest.length} papers
             </Link>
@@ -274,5 +283,5 @@ function EmptyState({ view, total }: { view: View; total: number }) {
           : view === "starred"
           ? "No starred papers yet. Click ☆ on a paper to save it here."
           : "Nothing here yet.";
-  return <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">{message}</p>;
+  return <p className="rounded-3xl border border-dashed border-line p-8 text-center text-sm text-muted">{message}</p>;
 }

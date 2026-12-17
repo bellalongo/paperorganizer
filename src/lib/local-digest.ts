@@ -284,16 +284,32 @@ function escapeRegex(s: string) {
 
 /** Strip LaTeX so "$\gamma$-ray" reads as "gamma-ray". */
 const LATEX_SYMBOLS: Record<string, string> = {
-  times: "×", sim: "~", approx: "≈", pm: "±", odot: "⊙", sun: "⊙", AA: "Å", lesssim: "≲", gtrsim: "≳",
-  le: "≤", leq: "≤", ge: "≥", geq: "≥", mu: "μ", alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ",
-  epsilon: "ε", eta: "η", lambda: "λ", nu: "ν", rho: "ρ", sigma: "σ", tau: "τ", Omega: "Ω", ell: "ℓ",
+  times: "×", sim: "~", approx: "≈", simeq: "≃", propto: "∝", pm: "±", mp: "∓", odot: "⊙", sun: "⊙", oplus: "⊕",
+  AA: "Å", angstrom: "Å", lesssim: "≲", gtrsim: "≳", la: "≲", ga: "≳", le: "≤", leq: "≤", ge: "≥", geq: "≥",
+  ll: "≪", gg: "≫", neq: "≠", infty: "∞", prime: "′", circ: "°", deg: "°", cdot: "·", rightarrow: "→", to: "→",
+  mu: "μ", alpha: "α", beta: "β", gamma: "γ", Gamma: "Γ", delta: "δ", Delta: "Δ", epsilon: "ε", varepsilon: "ε",
+  eta: "η", theta: "θ", kappa: "κ", lambda: "λ", Lambda: "Λ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ",
+  Sigma: "Σ", tau: "τ", phi: "φ", varphi: "φ", chi: "χ", psi: "ψ", omega: "ω", Omega: "Ω", ell: "ℓ", star: "⋆",
 };
+const SUPERSCRIPTS: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻", "+": "⁺" };
 
+/** LaTeX from arXiv titles/abstracts → readable plain text ("$\\simeq 157$~arcmin$^2$" → "≃ 157 arcmin²"). */
 export function plainText(s: string) {
   return s
+    .replace(/\\(?:it|bf|em|rm|sl|sc|tt)\s+/g, "") // {\it JWST} → {JWST}
+    .replace(/\\(?:textit|emph|textbf|textrm|textsc|texttt|mathrm|mathit|mathbf|rm|text|mbox|operatorname)\s*\{([^{}]*)\}/g, "$1")
     .replace(/\\([a-zA-Z]+)/g, (m, name: string) => LATEX_SYMBOLS[name] ?? m)
-    .replace(/\$([^$]*)\$/g, (_, m: string) => m.replace(/\\([a-zA-Z]+)/g, "$1").replace(/[{}^_\\]/g, ""))
+    .replace(/\$([^$]*)\$/g, (_, m: string) =>
+      m
+        .replace(/\^\{?([-+]?\d+)\}?/g, (_x, d: string) => [...d].map((c) => SUPERSCRIPTS[c] ?? c).join(""))
+        .replace(/\\[a-zA-Z]+/g, "") // other commands inside math: drop
+        .replace(/\\[,;:! ]/g, " ")
+        .replace(/[{}^_\\]/g, ""),
+    )
     .replace(/\\[a-zA-Z]+\{([^}]*)\}/g, "$1")
+    .replace(/\\([%&#_$])/g, "$1")
+    .replace(/[{}]/g, "")
+    .replace(/(\d)~(?=\p{L})/gu, "$1 ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -308,7 +324,8 @@ const isContent = (w: string) => w.length > 2 && !STOPWORDS.has(w) && (w.match(/
 /** Candidate phrases: runs of up to 3 content words not broken by stopwords or punctuation. */
 function candidatePhrases(text: string): string[] {
   const out: string[] = [];
-  for (const chunk of text.toLowerCase().split(/[.,;:()[\]!?"]+/)) {
+  // Dashes between words ("white dwarf -- black hole") break phrases too.
+  for (const chunk of text.toLowerCase().split(/[.,;:()[\]!?"\u2013\u2014]+|\s-{1,3}\s|-{2,3}/)) {
     const words = tokenize(chunk);
     let run: string[] = [];
     const flush = () => {
@@ -354,7 +371,7 @@ function matchVocabulary(text: string, vocab: Record<string, string[]>): string[
 
 function splitSentences(text: string): string[] {
   return text
-    .replace(/\b(e\.g|i\.e|et al|cf|vs|approx|Fig|Eq|Sect)\./gi, (m) => m.replace(".", "\u0000"))
+    .replace(/\b(e\.g|i\.e|et al|cf|vs|approx|Fig|Eq|Sect)\./gi, (m) => m.replace(/\./g, "\u0000")) // every dot, so "i.e." doesn't end a sentence
     .split(/(?<=[.!?])\s+(?=[A-Z0-9(])/)
     .map((s) => s.replace(/\u0000/g, ".").trim())
     .filter((s) => s.length > 20);

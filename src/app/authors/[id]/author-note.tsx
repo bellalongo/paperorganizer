@@ -34,7 +34,7 @@ export function AuthorNote({ authorId, initial }: { authorId: number; initial: s
         }}
         rows={3}
         placeholder="Who they are to you: met at a conference, my advisor's collaborator, does the TESS flare catalogs…"
-        className="w-full resize-y rounded-md border border-line bg-surface p-2 text-sm"
+        className="w-full resize-y rounded-2xl border border-line bg-surface p-3 text-sm"
       />
     </div>
   );

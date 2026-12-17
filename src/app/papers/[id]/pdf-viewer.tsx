@@ -171,7 +171,7 @@ export default function PdfViewer(props: Props) {
             <button
               onClick={() => setPlacingSticky((p) => !p)}
               aria-pressed={placingSticky}
-              className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium ${
+              className={`flex items-center gap-1.5 rounded-full px-2 py-1 font-medium ${
                 placingSticky ? "bg-accent-solid text-on-accent" : "hover:bg-chip"
               }`}
               title="Add a sticky note anywhere on the page"
@@ -197,7 +197,7 @@ export default function PdfViewer(props: Props) {
             <select
               value={palette}
               onChange={(e) => props.onPaletteChange(e.target.value as Palette)}
-              className="rounded border border-line bg-surface px-1 py-0.5 text-fg"
+              className="rounded-full border border-line bg-surface px-2 py-0.5 text-fg"
             >
               {PALETTES.map((p) => (
                 <option key={p} value={p}>
@@ -210,7 +210,7 @@ export default function PdfViewer(props: Props) {
             <ZoomButton onClick={() => setScale((s) => Math.max(MIN_SCALE, +(s - 0.1).toFixed(2)))} label="Zoom out">
               −
             </ZoomButton>
-            <button onClick={() => setScale(1)} className="w-12 rounded px-1 py-0.5 tabular-nums hover:bg-chip" title="Fit width">
+            <button onClick={() => setScale(1)} className="w-12 rounded-full px-1 py-0.5 tabular-nums hover:bg-chip" title="Fit width">
               {Math.round(scale * 100)}%
             </button>
             <ZoomButton onClick={() => setScale((s) => Math.min(MAX_SCALE, +(s + 0.1).toFixed(2)))} label="Zoom in">
@@ -280,7 +280,7 @@ export default function PdfViewer(props: Props) {
                     data-interactive
                     data-comment-marker={a.id}
                     onClick={() => onActivate(a.id)}
-                    className={`absolute z-[4] flex h-6 w-6 items-center justify-center rounded-md border bg-white text-zinc-700 shadow-sm transition hover:scale-110 ${
+                    className={`absolute z-[4] flex h-6 w-6 items-center justify-center rounded-full border bg-white text-zinc-700 shadow-sm transition hover:scale-110 ${
                       a.id === activeId ? "border-zinc-700" : "border-zinc-300"
                     }`}
                     style={{ left: "calc(100% + 8px)", top: `calc(${a.rects[0].y * 100}% - 4px)` }}
@@ -328,7 +328,7 @@ export default function PdfViewer(props: Props) {
               />
             ))}
             <span className="mx-1 h-5 w-px bg-line" />
-            <button onClick={() => choose("yellow", true)} className="flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium hover:bg-chip">
+            <button onClick={() => choose("yellow", true)} className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium hover:bg-chip">
               <CommentIcon className="h-4 w-4" fill={hl("yellow", 0.6)} />
               Comment
             </button>
@@ -430,7 +430,7 @@ function StickyNote({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        className={`block -translate-x-1/2 -translate-y-1/2 touch-none rounded-md bg-white/90 p-0.5 text-zinc-700 shadow ring-1 transition hover:scale-110 ${
+        className={`block -translate-x-1/2 -translate-y-1/2 touch-none rounded-full bg-white/90 p-0.5 text-zinc-700 shadow ring-1 transition hover:scale-110 ${
           open ? "ring-zinc-700" : "ring-zinc-300"
         } ${drag ? "cursor-grabbing" : "cursor-grab"}`}
         title={note.comment ? `${note.comment}\n\n(drag to move)` : "Sticky note (drag to move)"}
@@ -441,7 +441,7 @@ function StickyNote({
       {open && (
         <div
           ref={cardRef}
-          className={`absolute top-3 min-w-40 max-w-[36rem] resize-x overflow-hidden rounded-md p-2 text-sm text-zinc-900 shadow-xl ring-1 ring-black/10 ${leftSide ? "right-3" : "left-3"}`}
+          className={`absolute top-3 min-w-40 max-w-[36rem] resize-x overflow-hidden rounded-2xl p-3 text-sm text-zinc-900 shadow-xl ring-1 ring-black/10 ${leftSide ? "right-3" : "left-3"}`}
           style={{ background: hl(note.color), width: at.w > 0 ? `calc(var(--page-w) * ${at.w})` : 240 }}
           title="Drag the bottom-right corner to resize"
           onClick={(e) => e.stopPropagation()}

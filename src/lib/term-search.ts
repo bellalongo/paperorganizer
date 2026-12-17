@@ -1,0 +1,135 @@
+import "server-only";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { getLocalDigests } from "./digests";
+import type { LocalDigest } from "./local-digest";
+import { plainText } from "./local-digest";
+import { escapeRegex } from "./relevance";
+import { KIND_LABELS, type TermKind } from "./terms";
+
+export type TermHit = {
+  id: string;
+  title: string;
+  abstract: string;
+  publishedAt: Date;
+  authors: { id: number; name: string }[];
+  authorCount: number;
+  status: "new" | "read" | "skipped";
+  starred: boolean;
+  queued: boolean;
+  /** How central the term is to this paper; only for ordering. */
+  score: number;
+  why: string[];
+  /** A sentence from the abstract that mentions the term, if one does. */
+  snippet: string | null;
+  digest: LocalDigest;
+};
+
+const { papers, userPapers, paperAuthors, authors } = schema;
+
+const digestList = (d: LocalDigest, kind: TermKind) =>
+  kind === "method"
+    ? d.methods.approach
+    : kind === "ml"
+      ? d.methods.machineLearning
+      : kind === "data"
+        ? d.methods.data
+        : kind === "software"
+          ? d.methods.software
+          : d.keywords;
+
+/** Every paper in the library that's about `term`, most relevant first, plus terms that tend to come with it. */
+export async function searchTerm(userId: string, term: string, kind: TermKind = "term") {
+  const needle = term.trim();
+  if (!needle) return { hits: [] as TermHit[], related: [] as { term: string; count: number }[] };
+
+  const rows = await db
+    .select({
+      id: papers.id,
+      title: papers.title,
+      abstract: papers.abstract,
+      publishedAt: papers.publishedAt,
+      status: sql<"new" | "read" | "skipped">`coalesce(${userPapers.status}, 'new')`,
+      starred: sql<boolean>`coalesce(${userPapers.starred}, 0)`.mapWith(Boolean),
+      queued: sql<boolean>`${userPapers.queuedAt} is not null`.mapWith(Boolean),
+    })
+    .from(papers)
+    .leftJoin(userPapers, and(eq(userPapers.paperId, papers.id), eq(userPapers.userId, userId)));
+
+  const digests = await getLocalDigests(rows);
+  const lower = needle.toLowerCase();
+  // Whole word/phrase, any case; "M dwarf" also finds "M dwarfs" and "M-dwarf".
+  const words = needle.split(/[\s-]+/).filter(Boolean).map(escapeRegex);
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${words.join("[\\s-]+")}(?:s|es)?(?![\\p{L}\\p{N}])`, "giu");
+
+  const hits: Omit<TermHit, "authors" | "authorCount">[] = [];
+  for (const r of rows) {
+    const digest = digests.get(r.id)!;
+    const listed = digestList(digest, kind).some((t) => t.toLowerCase() === lower);
+    const title = plainText(r.title);
+    const abstract = plainText(r.abstract);
+    const inTitle = kind === "term" ? (title.match(re)?.length ?? 0) : 0;
+    const inAbstract = kind === "term" ? (abstract.match(re)?.length ?? 0) : 0;
+    if (!listed && !inTitle && !inAbstract) continue;
+
+    const why: string[] = [];
+    if (listed) why.push(kind === "term" ? "key term" : `${KIND_LABELS[kind].toLowerCase()} detected`);
+    if (inTitle) why.push("in title");
+    if (inAbstract) why.push(`${inAbstract}× in abstract`);
+    const snippet =
+      kind === "term"
+        ? (abstract.split(/(?<=[.!?])\s+(?=[A-Z])/).find((s) => {
+            re.lastIndex = 0;
+            return re.test(s);
+          }) ?? null)
+        : null;
+
+    hits.push({
+      ...r,
+      score: (listed ? 5 : 0) + inTitle * 4 + Math.min(inAbstract, 5),
+      why,
+      snippet,
+      digest,
+    });
+  }
+  hits.sort((a, b) => b.score - a.score || b.publishedAt.getTime() - a.publishedAt.getTime());
+
+  // Attach the first few authors.
+  const authorMap = new Map<string, { id: number; name: string }[]>();
+  const counts = new Map<string, number>();
+  const ids = hits.map((h) => h.id);
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    const list = await db
+      .select({ paperId: paperAuthors.paperId, id: authors.id, name: authors.name, position: paperAuthors.position })
+      .from(paperAuthors)
+      .innerJoin(authors, eq(authors.id, paperAuthors.authorId))
+      .where(inArray(paperAuthors.paperId, chunk))
+      .orderBy(asc(paperAuthors.position));
+    for (const a of list) {
+      counts.set(a.paperId, (counts.get(a.paperId) ?? 0) + 1);
+      const cur = authorMap.get(a.paperId) ?? [];
+      if (cur.length < 6) cur.push({ id: a.id, name: a.name });
+      authorMap.set(a.paperId, cur);
+    }
+  }
+
+  // Key terms that show up alongside this one, for exploring.
+  const together = new Map<string, number>();
+  for (const h of hits) {
+    for (const k of h.digest.keywords) {
+      if (k.toLowerCase() === lower) continue;
+      together.set(k, (together.get(k) ?? 0) + 1);
+    }
+  }
+  const related = [...together]
+    .filter(([, n]) => n >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 14)
+    .map(([term, count]) => ({ term, count }));
+
+  return {
+    hits: hits.map((h) => ({ ...h, authors: authorMap.get(h.id) ?? [], authorCount: counts.get(h.id) ?? 0 })),
+    related,
+  };
+}

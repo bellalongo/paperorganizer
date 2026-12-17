@@ -7,6 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { hl } from "@/lib/palettes";
 import { AppearanceSync } from "../appearance";
 import { CommentIcon, StickyIcon } from "../icons";
+import { MathText } from "../math-text";
 
 export const metadata = { title: "My annotations · Paper Organizer" };
 
@@ -102,7 +103,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
           <li key={p.id} className="flex gap-2">
             <span className="w-5 shrink-0 text-right tabular-nums text-faint">{i + 1}.</span>
             <a href={`#paper-${p.id}`} className="line-clamp-1 flex-1 hover:underline">
-              {p.title}
+              <MathText text={p.title} />
             </a>
             <span className="shrink-0 text-xs text-muted">
               {count(p.id) > 0 ? count(p.id) : ""}
@@ -122,7 +123,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
           return (
             <li key={p.id} id={`paper-${p.id}`} className="scroll-mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm">
               <Link href={`/papers/${encodeURIComponent(p.id)}`} className="font-semibold leading-snug hover:underline">
-                {p.title}
+                <MathText text={p.title} />
               </Link>
               <p className="mt-0.5 text-xs text-muted">
                 {p.id} · {highlights.length} highlight{highlights.length === 1 ? "" : "s"}

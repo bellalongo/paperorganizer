@@ -8,12 +8,16 @@ import { applyAppearance } from "../appearance";
 import { saveAppearance } from "./actions";
 
 const MODE_LABELS: Record<AppearanceMode, string> = { system: "Match system", light: "Light", dark: "Dark" };
-const THEME_DEFS: Record<Theme, { label: string; swatch: string; tint: string }> = {
-  nebula: { label: "Nebula", swatch: "#7c3aed", tint: "#f5f3ff" },
-  ocean: { label: "Ocean", swatch: "#0284c7", tint: "#f0f9ff" },
-  aurora: { label: "Aurora", swatch: "#059669", tint: "#ecfdf5" },
-  sunset: { label: "Sunset", swatch: "#ea580c", tint: "#fff7ed" },
-  graphite: { label: "Graphite", swatch: "#27272a", tint: "#f4f4f5" },
+/** Swatches for the picker; the real theme colours live in globals.css (both come from the same colormaps). */
+const THEME_DEFS: Record<Theme, { label: string; swatch: string; tint: string; ramp: string[] }> = {
+  twilight: { label: "Twilight", swatch: "#a45d8f", tint: "#f9edef", ramp: ["#3a2b64",  "#6e4084",  "#9f5a8f",  "#cb798c",  "#f2a49b",  "#fdd5c3"] },
+  dawn: { label: "Dawn", swatch: "#475996", tint: "#f8f1f5", ramp: ["#2c376b",  "#50609c",  "#8a7fb2",  "#c096b8",  "#efa9a5",  "#fcd4ac"] },
+  morning: { label: "Morning", swatch: "#557899", tint: "#f0f5fa", ramp: ["#29455e",  "#456786",  "#6589ab",  "#8bafd2",  "#bccfe0",  "#e3e5e5"] },
+  daylight: { label: "Daylight", swatch: "#2b77c6", tint: "#ecf4fc", ramp: ["#163b77",  "#195da9",  "#3782d0",  "#67a7e5",  "#9fc8ee",  "#cfe4f6"] },
+  noon: { label: "Noon", swatch: "#436f98", tint: "#f4f1ee", ramp: ["#274770",  "#45719a",  "#79919e",  "#a39b8f",  "#d6aa6c",  "#f3d79b"] },
+  dusk: { label: "Dusk", swatch: "#c24f5a", tint: "#fdf0e7", ramp: ["#612444",  "#9b3a56",  "#d35858",  "#ef8450",  "#f0b859",  "#f9e49d"] },
+  sunset: { label: "Sunset", swatch: "#cd4455", tint: "#fbe7e6", ramp: ["#542557",  "#802d5e",  "#af395b",  "#dc4c50",  "#f77346",  "#fe9d53"] },
+  midnight: { label: "Midnight", swatch: "#4c669c", tint: "#eceff6", ramp: ["#142240",  "#2c4271",  "#4a6399",  "#6e87b7",  "#97abd0",  "#becde6"] },
 };
 
 export function SettingsForm({ initial }: { initial: Appearance }) {
@@ -37,13 +41,13 @@ export function SettingsForm({ initial }: { initial: Appearance }) {
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Mode</legend>
-        <div className="inline-flex rounded-lg border border-line p-0.5">
+        <div className="inline-flex rounded-full border border-line p-0.5">
           {APPEARANCE_MODES.map((m) => (
             <button
               key={m}
               onClick={() => update({ mode: m })}
               aria-pressed={settings.mode === m}
-              className={`rounded-md px-3 py-1.5 text-sm ${settings.mode === m ? "bg-accent-solid text-on-accent" : "text-fg-2 hover:bg-chip"}`}
+              className={`rounded-full px-3 py-1.5 text-sm ${settings.mode === m ? "bg-accent-solid text-on-accent" : "text-fg-2 hover:bg-chip"}`}
             >
               {MODE_LABELS[m]}
             </button>
@@ -53,20 +57,18 @@ export function SettingsForm({ initial }: { initial: Appearance }) {
 
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Theme</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <p className="mb-2 text-xs text-muted">Built from Grant Tremblay&apos;s Paranal colormaps.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {THEMES.map((t) => (
             <button
               key={t}
               onClick={() => update({ theme: t })}
               aria-pressed={settings.theme === t}
-              className={`overflow-hidden rounded-lg border text-left text-sm ${
+              className={`overflow-hidden rounded-2xl border text-left text-sm transition hover:-translate-y-0.5 ${
                 settings.theme === t ? "border-accent-solid ring-2 ring-accent-solid/40" : "border-line hover:border-faint"
               }`}
             >
-              <span className="flex h-10 items-end gap-1 p-1.5" style={{ background: THEME_DEFS[t].tint }}>
-                <span className="h-4 w-8 rounded" style={{ background: THEME_DEFS[t].swatch }} />
-                <span className="h-2 w-5 rounded bg-white/80" />
-              </span>
+              <span className="block h-10" style={{ background: `linear-gradient(90deg, ${THEME_DEFS[t].ramp.join(", ")})` }} />
               <span className="block px-2 py-1.5">{THEME_DEFS[t].label}</span>
             </button>
           ))}

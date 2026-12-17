@@ -11,6 +11,8 @@ import { CommentIcon, StickyIcon } from "../../icons";
 import { saveAppearance } from "../../settings/actions";
 import { createAnnotation, deleteAnnotation, savePaperNote, updateAnnotation, type AnnotationPatch } from "./actions";
 import type { NewSelection } from "./pdf-viewer";
+import { BADGE_TONES, type BadgeTone } from "../../status";
+import { MathText } from "../../math-text";
 
 // pdf.js needs the browser, so skip server rendering for the viewer.
 const PdfViewer = dynamic(() => import("./pdf-viewer"), {
@@ -216,11 +218,11 @@ function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
                 {a.papers.map((p) => (
                   <li key={p.id}>
                     <Link href={`/papers/${encodeURIComponent(p.id)}`} className="line-clamp-2 leading-snug hover:underline">
-                      {p.title}
+                      <MathText text={p.title} />
                     </Link>
                     <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
-                      {p.read && <Badge>Read</Badge>}
-                      {p.queued && <Badge>To read</Badge>}
+                      {p.read && <Badge tone="read">Read</Badge>}
+                      {p.queued && <Badge tone="queued">To read</Badge>}
                       {p.starred && <Badge>Starred</Badge>}
                       {p.annotations > 0 && <Badge>{p.annotations} annotation{p.annotations === 1 ? "" : "s"}</Badge>}
                       {p.hasNote && <Badge>Notes</Badge>}
@@ -262,8 +264,8 @@ function FlagButton({ author }: { author: AuthorConnection }) {
   );
 }
 
-function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent">{children}</span>;
+function Badge({ children, tone = "default" }: { children: React.ReactNode; tone?: BadgeTone }) {
+  return <span className={`rounded-full px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
 }
 
 function AnnotationItem({
@@ -340,7 +342,7 @@ function AnnotationItem({
           }}
           rows={3}
           placeholder={isSticky ? "Your note… (⌘↵ to save)" : "Your comment… (⌘↵ to save)"}
-          className="mt-2 w-full rounded-md border border-line bg-surface p-2 text-sm"
+          className="mt-2 w-full rounded-2xl border border-line bg-surface p-3 text-sm"
         />
       ) : a.comment ? (
         <p onClick={() => setEditing(true)} className="mt-2 cursor-text whitespace-pre-wrap text-fg">
@@ -414,7 +416,7 @@ function NotesBox({ paperId, initial }: { paperId: string; initial: string }) {
         onBlur={() => status === "idle" && text !== initial && save()}
         rows={6}
         placeholder="Your thoughts on this paper: key results, questions, how it relates to your work…"
-        className="w-full resize-y rounded-md border border-line bg-surface p-2 text-sm"
+        className="w-full resize-y rounded-2xl border border-line bg-surface p-3 text-sm"
       />
     </div>
   );

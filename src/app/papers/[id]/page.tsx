@@ -8,6 +8,8 @@ import { getSettings } from "@/lib/settings";
 import { setPaperStatus, toggleQueue, toggleStar } from "../../actions";
 import { AppearanceSync } from "../../appearance";
 import { Reader, type AuthorConnection } from "./reader";
+import { STATUS } from "../../status";
+import { MathText, plainTitle } from "../../math-text";
 
 export default function PaperPage(props: PageProps<"/papers/[id]">) {
   return (
@@ -66,8 +68,8 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           ← Feed
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-semibold" title={paper.title}>
-            {paper.title}
+          <h1 className="truncate font-semibold" title={plainTitle(paper.title)}>
+            <MathText text={paper.title} />
           </h1>
           <p className="truncate text-xs text-muted">
             {authorNames.slice(0, 6).join(", ")}
@@ -80,9 +82,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           </a>
           <form action={toggleQueue.bind(null, paper.id)}>
             <button
-              className={`rounded-md px-2.5 py-1 font-medium ${
-                queued ? "bg-accent-soft text-accent ring-1 ring-accent-solid/30" : "bg-accent-solid text-on-accent hover:opacity-90"
-              }`}
+              className={`rounded-full px-3 py-1 font-medium ${queued ? STATUS.queuedOn : STATUS.queuedOff}`}
             >
               {queued ? "✓ To read" : "+ To read"}
             </button>
@@ -94,11 +94,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           </form>
           <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
             <button
-              className={`rounded-md px-2.5 py-1 font-medium ${
-                isRead
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
-                  : "border border-line hover:bg-chip"
-              }`}
+              className={`rounded-full px-3 py-1 font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
             >
               {isRead ? "✓ Read" : "Mark read"}
             </button>

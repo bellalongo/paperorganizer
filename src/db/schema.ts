@@ -214,7 +214,8 @@ export type PaperInsights = typeof paperInsights.$inferSelect;
 export type Interest = typeof interests.$inferSelect;
 
 export const APPEARANCE_MODES = ["system", "light", "dark"] as const;
-export const THEMES = ["nebula", "ocean", "aurora", "sunset", "graphite"] as const;
+/** Paranal colormaps (github.com/granttremblay/Paranal_Colormaps). */
+export const THEMES = ["twilight", "dawn", "morning", "daylight", "noon", "dusk", "sunset", "midnight"] as const;
 export const PALETTES = ["classic", "pastel", "vivid", "earth", "colorblind"] as const;
 export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
 export type Theme = (typeof THEMES)[number];
@@ -226,7 +227,7 @@ export const userSettings = sqliteTable("user_settings", {
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),
   mode: text("mode", { enum: APPEARANCE_MODES }).notNull().default("system"),
-  theme: text("theme", { enum: THEMES }).notNull().default("nebula"),
+  theme: text("theme", { enum: THEMES }).notNull().default("twilight"),
   palette: text("palette", { enum: PALETTES }).notNull().default("classic"),
   ...timestamps,
 });

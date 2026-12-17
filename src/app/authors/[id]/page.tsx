@@ -12,6 +12,9 @@ import { getSettings } from "@/lib/settings";
 import { toggleAuthorFlag } from "../../actions";
 import { AppearanceSync } from "../../appearance";
 import { AuthorNote } from "./author-note";
+import { BADGE_TONES, type BadgeTone } from "../../status";
+import { MathText } from "../../math-text";
+import { termHref, type TermKind } from "@/lib/terms";
 
 export default function AuthorPage(props: PageProps<"/authors/[id]">) {
   return (
@@ -99,7 +102,15 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
   const themeCounts = new Map<string, number>();
   for (const d of digests.values()) for (const k of d.keywords) themeCounts.set(k, (themeCounts.get(k) ?? 0) + 1);
   const methodCounts = new Map<string, number>();
-  for (const d of digests.values()) for (const m of [...d.methods.approach, ...d.methods.data]) methodCounts.set(m, (methodCounts.get(m) ?? 0) + 1);
+  const methodKind = new Map<string, TermKind>();
+  for (const d of digests.values()) {
+    for (const [kind, list] of [["method", d.methods.approach], ["data", d.methods.data], ["software", d.methods.software]] as const) {
+      for (const m of list) {
+        methodCounts.set(m, (methodCounts.get(m) ?? 0) + 1);
+        methodKind.set(m, kind);
+      }
+    }
+  }
   const top = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
 
   return (
@@ -119,7 +130,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
           </div>
           <form action={toggleAuthorFlag.bind(null, id)}>
             <button
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+              className={`rounded-full px-3 py-1.5 text-sm font-medium ${
                 mine?.flagged ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200" : "border border-line hover:bg-chip"
               }`}
               title="Flagged authors are highlighted everywhere and boost a paper's relevance"
@@ -140,17 +151,30 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
                 <dt className="text-muted">Themes in their papers</dt>
                 <dd className="flex flex-wrap gap-1">
                   {top(themeCounts, 8).map((t) => (
-                    <span key={t} className="rounded-full bg-chip px-2 py-0.5 text-xs ring-1 ring-line">
+                    <Link
+                      key={t}
+                      href={termHref(t)}
+                      className="rounded-full bg-chip px-2.5 py-0.5 text-xs ring-1 ring-line hover:bg-accent-soft hover:text-accent"
+                    >
                       {t}
-                    </span>
+                    </Link>
                   ))}
                 </dd>
               </>
             )}
             {methodCounts.size > 0 && (
               <>
-                <dt className="text-muted">Methods &amp; data</dt>
-                <dd className="text-fg-2">{top(methodCounts, 6).join(" · ")}</dd>
+                <dt className="text-muted">Methods, data &amp; software</dt>
+                <dd className="text-fg-2">
+                  {top(methodCounts, 6).map((m, i) => (
+                    <span key={m}>
+                      {i > 0 && <span className="text-faint"> · </span>}
+                      <Link href={termHref(m, methodKind.get(m))} className="hover:text-accent hover:underline">
+                        {m}
+                      </Link>
+                    </span>
+                  ))}
+                </dd>
               </>
             )}
           </dl>
@@ -165,7 +189,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
             <li key={p.id} className="rounded-xl border border-line bg-surface p-4">
               <PaperLine paper={p} />
               {p.note && (
-                <p className="mt-2 line-clamp-4 whitespace-pre-wrap rounded-md bg-panel p-2 text-sm">
+                <p className="mt-2 line-clamp-4 whitespace-pre-wrap rounded-2xl bg-panel p-3 text-sm">
                   <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-faint">Notes</span>
                   {p.note}
                 </p>
@@ -280,7 +304,7 @@ async function RecentOnArxiv({ name, known }: { name: string; known: Set<string>
               rel="noreferrer"
               className="font-medium leading-snug hover:underline"
             >
-              {p.title}
+              <MathText text={p.title} />
             </a>
             <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
               <span>{p.publishedAt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
@@ -299,13 +323,13 @@ function PaperLine({ paper: p }: { paper: LibraryPaper }) {
   return (
     <div className="text-sm">
       <Link href={`/papers/${encodeURIComponent(p.id)}`} className="font-medium leading-snug hover:underline">
-        {p.title}
+        <MathText text={p.title} />
       </Link>
       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
         <span>{p.publishedAt.toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>
         <span>{p.position === 0 ? "First author" : `Author ${p.position + 1} of ${p.authorCount}`}</span>
-        {p.read && <Badge>Read</Badge>}
-        {p.queued && <Badge>To read</Badge>}
+        {p.read && <Badge tone="read">Read</Badge>}
+        {p.queued && <Badge tone="queued">To read</Badge>}
         {p.starred && <Badge>Starred</Badge>}
         {p.annotations.length > 0 && <Badge>{p.annotations.length} annotation{p.annotations.length === 1 ? "" : "s"}</Badge>}
         {p.note && <Badge>Notes</Badge>}
@@ -314,8 +338,8 @@ function PaperLine({ paper: p }: { paper: LibraryPaper }) {
   );
 }
 
-function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent">{children}</span>;
+function Badge({ children, tone = "default" }: { children: React.ReactNode; tone?: BadgeTone }) {
+  return <span className={`rounded-full px-2 py-0.5 font-medium ${BADGE_TONES[tone]}`}>{children}</span>;
 }
 
 function Section({

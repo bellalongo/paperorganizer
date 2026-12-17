@@ -6,6 +6,8 @@ import type { PaperInsights as Insights } from "@/db/schema";
 import { setPaperStatus, toggleQueue, toggleStar } from "./actions";
 import { Highlight } from "./highlight";
 import { PaperInsights } from "./paper-insights";
+import { STATUS } from "./status";
+import { MathText } from "./math-text";
 
 const MAX_AUTHORS = 8;
 
@@ -33,7 +35,7 @@ export function PaperCard({
 
   return (
     <article
-      className={`rounded-xl border bg-surface p-5 shadow-sm transition ${
+      className={`rounded-3xl border bg-surface p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.12)] transition hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(0_0_0/0.05),0_16px_32px_-12px_rgb(0_0_0/0.18)] ${
         rank ? "border-accent-solid/40 ring-1 ring-accent-solid/15" : "border-line"
       } ${paper.status === "skipped" ? "opacity-50" : ""}`}
     >
@@ -44,7 +46,7 @@ export function PaperCard({
 
             <h3 className="text-[17px] font-semibold leading-snug">
               <Link href={href} className="hover:underline" title="Open reader">
-                <Highlight text={paper.title} keywords={keywords} />
+                <MathText text={paper.title} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
               </Link>
             </h3>
 
@@ -67,7 +69,7 @@ export function PaperCard({
               <span className="hidden group-open:inline">Hide abstract ▴</span>
             </summary>
             <p className="mt-2 leading-relaxed text-fg-2">
-              <Highlight text={paper.abstract} keywords={keywords} />
+              <MathText text={paper.abstract} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
             </p>
             {hidden.length > 0 && (
               <div className="mt-2 text-muted">
@@ -85,7 +87,7 @@ export function PaperCard({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span className="font-mono">{paper.id}</span>
             {paper.categories.map((c) => (
-              <span key={c} className={`rounded px-1.5 py-0.5 ${c === paper.primaryCategory ? "bg-line text-fg" : "bg-chip"}`}>
+              <span key={c} className={`rounded-full px-2 py-0.5 ${c === paper.primaryCategory ? "bg-line text-fg" : "bg-chip"}`}>
                 {c}
               </span>
             ))}
@@ -97,7 +99,7 @@ export function PaperCard({
               arXiv ↗
             </a>
             {paper.annotationCount > 0 && (
-              <Link href={href} className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent hover:underline">
+              <Link href={href} className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent hover:underline">
                 {paper.annotationCount} annotation{paper.annotationCount === 1 ? "" : "s"}
               </Link>
             )}
@@ -116,11 +118,7 @@ export function PaperCard({
           </form>
           <form action={toggleQueue.bind(null, paper.id)}>
             <button
-              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${
-                paper.queued
-                  ? "bg-accent-soft text-accent ring-1 ring-accent-solid/30"
-                  : "bg-accent-solid text-on-accent hover:opacity-90"
-              }`}
+              className={`w-full rounded-full px-2 py-1 text-xs font-medium ${paper.queued ? STATUS.queuedOn : STATUS.queuedOff}`}
               title={paper.queued ? "Remove from your To read list" : "Add to your To read list"}
             >
               {paper.queued ? "✓ To read" : "+ To read"}
@@ -128,11 +126,7 @@ export function PaperCard({
           </form>
           <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
             <button
-              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${
-                isRead
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
-                  : "border border-line hover:bg-chip"
-              }`}
+              className={`w-full rounded-full px-2 py-1 text-xs font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
             >
               {isRead ? "✓ Read" : "Mark read"}
             </button>
@@ -188,7 +182,11 @@ function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
       <span className="flex items-center gap-1.5 rounded-full bg-chip py-0.5 pl-2 pr-2.5 ring-1 ring-line" title={breakdown}>
         <span className="font-semibold text-fg">Relevance {paper.relevance}</span>
         <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line" aria-hidden>
-          <span className="block h-full rounded-full bg-accent-solid" style={{ width: `${paper.relevance}%` }} />
+          <span
+            className="block h-full rounded-full"
+            // The theme's colormap, revealed up to the score, so higher relevance reaches further along it.
+            style={{ width: `${paper.relevance}%`, background: "var(--ramp)", backgroundSize: `${(100 / Math.max(paper.relevance, 1)) * 100}% 100%` }}
+          />
         </span>
       </span>
       {paper.reasons.map((r, i) => (

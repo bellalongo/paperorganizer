@@ -17,7 +17,7 @@ export function FetchButton() {
           onChange={(e) => setRange(e.target.value as Range)}
           disabled={pending}
           aria-label="Time range"
-          className="rounded-md border border-line bg-surface py-1.5 pl-2.5 pr-8"
+          className="rounded-full border border-line bg-surface py-1.5 pl-4 pr-8"
         >
           {Object.entries(RANGES).map(([key, r]) => (
             <option key={key} value={key}>
@@ -43,7 +43,7 @@ export function FetchButton() {
               }
             })
           }
-          className="rounded-md bg-accent-solid px-3.5 py-1.5 font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
+          className="rounded-full bg-accent-solid px-4 py-1.5 font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
         >
           {pending ? "Fetching…" : "Fetch papers"}
         </button>

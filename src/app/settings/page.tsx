@@ -38,7 +38,7 @@ async function Settings() {
           {user.name && <> ({user.email})</>}
         </p>
         <form action={signOut}>
-          <button className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-chip">Sign out</button>
+          <button className="rounded-full border border-line px-4 py-1.5 text-sm hover:bg-chip">Sign out</button>
         </form>
       </section>
     </>
