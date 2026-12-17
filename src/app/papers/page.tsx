@@ -18,7 +18,7 @@ import { BADGE_TONES, type BadgeTone } from "../status";
 export const metadata = { title: "My papers · Paper Organizer" };
 
 const SORTS = {
-  recent: "Recently touched",
+  recent: "Recent activity",
   title: "Title (A–Z)",
   published: "Newest paper",
   count: "Most annotations",
