@@ -12,7 +12,7 @@ A local app that pulls each day's relevant arXiv papers, lets you write notes on
 
 ```bash
 npm install
-npm run db:migrate   # creates data/papers.db
+# the database (data/papers.db) is created automatically on first start
 npm run dev          # http://localhost:3000
 ```
 
