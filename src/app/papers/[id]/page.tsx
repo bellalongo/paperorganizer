@@ -80,16 +80,20 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           <a href={paper.absUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
             arXiv
           </a>
+          <form action={toggleStar.bind(null, paper.id)}>
+            <button
+              className={`text-lg leading-none ${state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`}
+              aria-label={state?.starred ? "Unstar" : "Star"}
+              title={state?.starred ? "Unstar" : "Star"}
+            >
+              {state?.starred ? "★" : "☆"}
+            </button>
+          </form>
           <form action={toggleQueue.bind(null, paper.id)}>
             <button
               className={`rounded-md px-3 py-1 font-medium ${queued ? STATUS.queuedOn : STATUS.queuedOff}`}
             >
               {queued ? "✓ To read" : "+ To read"}
-            </button>
-          </form>
-          <form action={toggleStar.bind(null, paper.id)}>
-            <button className={`text-lg leading-none ${state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`} aria-label={state?.starred ? "Unstar" : "Star"}>
-              {state?.starred ? "★" : "☆"}
             </button>
           </form>
           <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
