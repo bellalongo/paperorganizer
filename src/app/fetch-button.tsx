@@ -32,7 +32,12 @@ export function FetchButton() {
               setMessage(null);
               try {
                 const r = await fetchPapers(range);
-                setMessage(`Fetched ${r.fetched}, ${r.added} new`);
+                setMessage(
+                  r.note ??
+                    (r.cached
+                      ? "Already up to date (fetched in the last few minutes)."
+                      : `Fetched ${r.fetched} papers, ${r.added} new.`),
+                );
               } catch (e) {
                 setMessage(e instanceof Error ? e.message : "Fetch failed");
               }
@@ -43,7 +48,8 @@ export function FetchButton() {
           {pending ? "Fetching…" : "Fetch papers"}
         </button>
       </div>
-      {message && <span className="text-xs text-zinc-500">{message}</span>}
+      {pending && <span className="text-xs text-zinc-500">Asking arXiv…</span>}
+      {message && !pending && <span className="max-w-xs text-right text-xs text-zinc-500">{message}</span>}
     </div>
   );
 }

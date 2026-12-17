@@ -1,7 +1,7 @@
 import "server-only";
-import { eq, sql } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { fetchArxivPapers, fetchTodaysListing } from "./arxiv";
+import { fetchArxivPapers, fetchTodaysListing, type ArxivPaper } from "./arxiv";
 import { ALL_ASTRO, isAstroCategory } from "./astro";
 import { RANGES, type Range } from "./ranges";
 
@@ -14,70 +14,128 @@ export const normalizeName = (name: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+export type SyncResult = {
+  fetched: number;
+  added: number;
+  categories: string[];
+  range: Range;
+  /** True when we skipped arXiv because the same fetch ran in the last few minutes. */
+  cached?: boolean;
+  note?: string;
+};
+
+// Same range + subfields fetched recently? Don't hit arXiv again (it rate-limits aggressively).
+const recent = new Map<string, { at: number; result: SyncResult }>();
+const RECENT_MS = 10 * 60_000;
+
 /**
  * Pull astro-ph papers from arXiv and store them. Papers and authors are shared by all accounts;
  * personal state (read/starred/notes) lives in separate tables and is never touched here.
  * `subfields`: astro-ph subfields to fetch; empty = all of astro-ph.
  */
-export async function syncFromArxiv({ range = "today", subfields = [] }: { range?: Range; subfields?: string[] } = {}) {
-  const selected = subfields.filter(isAstroCategory);
+export async function syncFromArxiv({
+  range = "today",
+  subfields = [],
+}: { range?: Range; subfields?: string[] } = {}): Promise<SyncResult> {
+  const selected = subfields.filter(isAstroCategory).sort();
   const categories = selected.length > 0 ? selected : [ALL_ASTRO];
+
+  const key = `${range}|${categories.join(",")}`;
+  const hit = recent.get(key);
+  if (hit && Date.now() - hit.at < RECENT_MS) return { ...hit.result, added: 0, cached: true };
 
   const days = RANGES[range].days;
   const fetched = days ? await fetchArxivPapers({ categories, days }) : await fetchTodaysListing(categories);
+  const added = await savePapers(fetched);
 
-  let added = 0;
-  for (const p of fetched) {
-    await db.transaction(async (tx) => {
-      const existing = await tx
-        .select({ id: schema.papers.id })
-        .from(schema.papers)
-        .where(eq(schema.papers.id, p.id));
-      if (existing.length === 0) added++;
+  const result: SyncResult = { fetched: fetched.length, added, categories, range };
+  if (range === "today" && fetched.length === 0) {
+    result.note =
+      "arXiv hasn't announced a new listing yet. New papers go out at 20:00 US Eastern, Sunday to Thursday. Try \"Last 3 days\" to catch up.";
+  } else {
+    recent.set(key, { at: Date.now(), result });
+  }
+  return result;
+}
 
+/** Upsert papers, authors, and authorship in one transaction with batched statements. Returns # new papers. */
+async function savePapers(fetched: ArxivPaper[]): Promise<number> {
+  if (fetched.length === 0) return 0;
+  // The same paper can appear twice (e.g. cross-listed); keep one.
+  const byId = new Map(fetched.map((p) => [p.id, p]));
+  const list = [...byId.values()];
+
+  return db.transaction(async (tx) => {
+    const existing = new Set<string>();
+    for (const ids of chunks(list.map((p) => p.id), 500)) {
+      const rows = await tx.select({ id: schema.papers.id }).from(schema.papers).where(inArray(schema.papers.id, ids));
+      rows.forEach((r) => existing.add(r.id));
+    }
+
+    for (const batch of chunks(list, 100)) {
       await tx
         .insert(schema.papers)
-        .values({
-          id: p.id,
-          version: p.version,
-          title: p.title,
-          abstract: p.abstract,
-          primaryCategory: p.primaryCategory,
-          categories: p.categories,
-          absUrl: p.absUrl,
-          pdfUrl: p.pdfUrl,
-          publishedAt: p.publishedAt,
-          arxivUpdatedAt: p.updatedAt,
-        })
-        .onConflictDoUpdate({
-          target: schema.papers.id,
-          // Refresh arXiv metadata only; never touch status, notes, stars.
-          set: {
+        .values(
+          batch.map((p) => ({
+            id: p.id,
             version: p.version,
             title: p.title,
             abstract: p.abstract,
+            primaryCategory: p.primaryCategory,
+            categories: p.categories,
+            absUrl: p.absUrl,
             pdfUrl: p.pdfUrl,
+            publishedAt: p.publishedAt,
             arxivUpdatedAt: p.updatedAt,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: schema.papers.id,
+          // Refresh arXiv metadata only; personal state lives in other tables.
+          set: {
+            version: sql`excluded.version`,
+            title: sql`excluded.title`,
+            abstract: sql`excluded.abstract`,
+            pdfUrl: sql`excluded.pdf_url`,
+            arxivUpdatedAt: sql`coalesce(excluded.arxiv_updated_at, ${schema.papers.arxivUpdatedAt})`,
             updatedAt: new Date(),
           },
         });
+    }
 
-      for (const [position, name] of p.authors.entries()) {
-        const [author] = await tx
-          .insert(schema.authors)
-          .values({ name, normalizedName: normalizeName(name) })
-          .onConflictDoUpdate({
-            target: schema.authors.normalizedName,
-            set: { normalizedName: sql`excluded.normalized_name` },
-          })
-          .returning({ id: schema.authors.id });
-        await tx
-          .insert(schema.paperAuthors)
-          .values({ paperId: p.id, authorId: author.id, position })
-          .onConflictDoNothing();
-      }
-    });
-  }
+    // Authors: insert any new names, then look up ids for all of them.
+    const names = new Map<string, string>(); // normalized → display
+    for (const p of list) for (const a of p.authors) if (normalizeName(a)) names.set(normalizeName(a), a);
+    for (const batch of chunks([...names], 200)) {
+      await tx
+        .insert(schema.authors)
+        .values(batch.map(([normalizedName, name]) => ({ name, normalizedName })))
+        .onConflictDoNothing();
+    }
+    const idByName = new Map<string, number>();
+    for (const batch of chunks([...names.keys()], 500)) {
+      const rows = await tx
+        .select({ id: schema.authors.id, n: schema.authors.normalizedName })
+        .from(schema.authors)
+        .where(inArray(schema.authors.normalizedName, batch));
+      rows.forEach((r) => idByName.set(r.n, r.id));
+    }
 
-  return { fetched: fetched.length, added, categories, range };
+    const links = list.flatMap((p) =>
+      p.authors
+        .map((a, position) => ({ paperId: p.id, authorId: idByName.get(normalizeName(a)), position }))
+        .filter((l): l is { paperId: string; authorId: number; position: number } => l.authorId != null),
+    );
+    for (const batch of chunks(links, 300)) {
+      await tx.insert(schema.paperAuthors).values(batch).onConflictDoNothing();
+    }
+
+    return list.filter((p) => !existing.has(p.id)).length;
+  });
+}
+
+function chunks<T>(arr: T[], size: number) {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
 }
