@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Paper Organizer
 
-## Getting Started
+A local app that pulls each day's relevant arXiv papers, lets you write notes on them, and remembers which authors you've read so it can flag the ones you should recognize.
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** (App Router, TypeScript, Tailwind)
+- **SQLite** via **Drizzle ORM** + `@libsql/client`. All data lives in `data/papers.db` (git-ignored). Back up that one file to keep your notes.
+- **arXiv API** (Atom feed, parsed with `fast-xml-parser`)
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run db:migrate   # creates data/papers.db
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Add an arXiv category (e.g. `astro-ph.SR`, `cs.LG`), then click **Fetch today's papers**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run db:generate` | Generate a migration after editing `src/db/schema.ts` |
+| `npm run db:migrate` | Apply migrations |
+| `npm run db:studio` | Browse the database in Drizzle Studio |
 
-## Learn More
+Sync without the UI (e.g. from a daily cron):
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+curl -X POST "http://localhost:3000/api/sync?days=1"
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/
+  db/schema.ts        tables: papers, authors, paper_authors, notes, interests
+  db/index.ts         database client
+  lib/arxiv.ts        arXiv API client
+  lib/sync.ts         fetch → upsert papers + authors
+  app/page.tsx        home: interests + paper list
+  app/actions.ts      server actions
+  app/api/sync/       POST endpoint to trigger a sync
+drizzle/              generated SQL migrations
+```
 
-## Deploy on Vercel
+## Roadmap
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ ] Paper detail page with notes editor
+- [ ] Mark read / skip / star
+- [ ] Relevance ranking by keywords
+- [ ] Author pages: papers you've read by them, flag "should recognize"
