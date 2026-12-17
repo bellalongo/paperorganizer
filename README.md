@@ -23,7 +23,7 @@ npm run dev                  # http://localhost:3000
 Every card shows **key terms**, **methods / ML / data**, the paper's **first, most-referenced, and last figures**, and **key points**. All of it works out of the box with no AI and no cost:
 
 - Key terms: phrases common in this paper but rare across all stored astro-ph papers (TF-IDF)
-- Methods / ML / data: matched against curated lists of techniques, ML methods, and surveys/telescopes/instruments (`src/lib/local-digest.ts`; add your own)
+- Methods / ML / data / software: basic method categories (photometry, emission line analysis, light curve modeling, drizzling, experiment/lab, …), ML methods, surveys/telescopes, and software packages (MOSFiT, Bagpipes, Prospector, scarlet, …), all from curated lists in `src/lib/local-digest.ts` you can extend
 - Key points: the abstract's most informative sentences
 - Figures: from arXiv's HTML version of the paper
 
@@ -44,7 +44,8 @@ Pick a range (Today, Last 3 days, Last week) and click **Fetch papers**. By defa
 
 - **Inbox**: everything you haven't read or skipped, with your **Top 5** first. Each paper has a **relevance score** (0–100; hover it for the breakdown: keyword in title +3, in abstract +1, flagged author +5, author you've read +2).
 - **To read**: your reading list. Click **+ To read** on any paper; marking it read takes it off the list.
-- **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
+- **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move, drag its corner to resize), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
+- **Author pages**: click any author name. Shows their institution and research areas (from [OpenAlex](https://openalex.org), matched by name; only the name is sent), themes in their papers, your private note on them, your annotations on their papers, their first-author vs co-authored papers, and their latest arXiv papers.
 - **My annotations**: everything you've marked, grouped by paper, sortable.
 - **Settings**: light/dark/system mode, color theme, and highlight palette (including a colorblind-safe one).
 
@@ -92,12 +93,12 @@ drizzle/              generated SQL migrations
 ## Roadmap
 
 - [x] Curated feed: ranked by keywords, flagged authors, authors you've read
-- [x] Mark read / skip / star; click an author to flag them
+- [x] Mark read / skip / star; flag authors from their author page
 - [x] PDF reader: highlight, comment, and take notes, saved to your account
 - [x] My annotations page
 - [x] Figures (first / most cited / last), key terms, methods; free digest or Claude summary
 - [x] Inbox + To read list, Top 5, relevance score
 - [x] Sticky notes, comment markers in the margin, highlight palettes
 - [x] Authors tab in the reader; settings with light/dark mode and themes
-- [ ] Full author pages
+- [x] Author pages: institution, research areas, papers, your notes
 - [ ] Render LaTeX in titles

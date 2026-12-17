@@ -76,7 +76,7 @@ export type PaperFigure = {
   /** How many times the paper's own text refers to this figure. */
   refCount: number;
 };
-export type PaperMethods = { approach: string[]; machineLearning: string[]; data: string[] };
+export type PaperMethods = { approach: string[]; machineLearning: string[]; data: string[]; software?: string[] };
 
 /**
  * Figures (from arXiv's HTML version) and an AI summary, keywords, and methods.
@@ -232,3 +232,26 @@ export const userSettings = sqliteTable("user_settings", {
 });
 
 export type UserSettings = typeof userSettings.$inferSelect;
+
+/**
+ * Public profile for an author, looked up on OpenAlex by name (institution, research topics).
+ * Shared by all accounts; refreshed after a month. externalId null = no match found.
+ */
+export const authorProfiles = sqliteTable("author_profiles", {
+  authorId: integer("author_id")
+    .primaryKey()
+    .references(() => authors.id, { onDelete: "cascade" }),
+  externalId: text("external_id"),
+  displayName: text("display_name"),
+  institutions: text("institutions", { mode: "json" }).$type<string[]>().notNull().default([]),
+  topics: text("topics", { mode: "json" }).$type<string[]>().notNull().default([]),
+  worksCount: integer("works_count"),
+  citedBy: integer("cited_by"),
+  hIndex: integer("h_index"),
+  url: text("url"),
+  /** "likely" = exact name and an astronomy profile; "possible" = weaker name match. */
+  confidence: text("confidence", { enum: ["likely", "possible"] }),
+  fetchedAt: integer("fetched_at", { mode: "timestamp" }).notNull(),
+});
+
+export type AuthorProfile = typeof authorProfiles.$inferSelect;

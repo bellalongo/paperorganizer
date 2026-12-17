@@ -237,7 +237,13 @@ export default function PdfViewer(props: Props) {
           className="flex flex-col items-center gap-4"
         >
           {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
-            <div key={n} data-page={n} className="relative bg-white shadow-md" style={{ width: pageWidth }}>
+            <div
+              key={n}
+              data-page={n}
+              className="relative bg-white shadow-md"
+              // --page-w lets sticky notes size themselves as a fraction of the page.
+              style={{ width: pageWidth, ["--page-w" as string]: `${pageWidth}px` }}
+            >
               <Page pageNumber={n} width={pageWidth} suspense={false} loading={<div style={{ height: pageWidth * 1.3 }} />} />
               {/* Highlights sit above the canvas but don't block text selection. */}
               <div className="pointer-events-none absolute inset-0 z-[3]">
@@ -387,6 +393,31 @@ function StickyNote({
   };
   const leftSide = pos.x > 0.6; // near the right edge, open the card to the left
 
+  // Resizable card: save its width (as a fraction of the page) when you stop dragging the corner.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const savedW = at.w;
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!open || !el) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const page = el.closest<HTMLElement>("[data-page]")?.getBoundingClientRect();
+        if (!page) return;
+        const w = +(el.offsetWidth / page.width).toFixed(4);
+        if (Math.abs(w - savedW) * page.width > 3 && (savedW > 0 || Math.abs(el.offsetWidth - 240) > 3)) {
+          onPatch({ rects: [{ ...at, w }] });
+        }
+      }, 400);
+    });
+    ro.observe(el);
+    return () => {
+      clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [open, savedW, at, onPatch]);
+
   return (
     <div
       data-interactive
@@ -409,8 +440,10 @@ function StickyNote({
       </button>
       {open && (
         <div
-          className={`absolute top-3 w-60 rounded-md p-2 text-sm text-zinc-900 shadow-xl ring-1 ring-black/10 ${leftSide ? "right-3" : "left-3"}`}
-          style={{ background: hl(note.color) }}
+          ref={cardRef}
+          className={`absolute top-3 min-w-40 max-w-[36rem] resize-x overflow-hidden rounded-md p-2 text-sm text-zinc-900 shadow-xl ring-1 ring-black/10 ${leftSide ? "right-3" : "left-3"}`}
+          style={{ background: hl(note.color), width: at.w > 0 ? `calc(var(--page-w) * ${at.w})` : 240 }}
+          title="Drag the bottom-right corner to resize"
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
         >
@@ -422,7 +455,7 @@ function StickyNote({
             onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.currentTarget.blur()}
             rows={4}
             placeholder="Write a note… (⌘↵ to save)"
-            className="w-full resize-y bg-transparent text-sm leading-snug placeholder:text-zinc-600 focus:outline-none"
+            className="block w-full resize-y bg-transparent text-sm leading-snug placeholder:text-zinc-600 focus:outline-none"
           />
           <div className="mt-1 flex items-center gap-1 text-xs">
             {HIGHLIGHT_COLORS.map((c) => (

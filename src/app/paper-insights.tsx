@@ -56,6 +56,7 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
   const ai = data?.summary ? data : null;
   const keywords = ai?.keywords?.length ? ai.keywords : local.keywords;
   const methods = ai?.methods ?? local.methods;
+  const software = ai?.methods?.software?.length ? ai.methods.software : local.methods.software;
   const picks = data ? pickFigures(data.figures) : [];
 
   return (
@@ -76,6 +77,7 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
           <MethodRow label="Methods" items={methods.approach} emptyText="Not detected" />
           <MethodRow label="ML" items={methods.machineLearning} emptyText="None" />
           <MethodRow label="Data" items={methods.data} emptyText={ai ? "Theoretical / none named" : "No named survey or telescope"} />
+          <MethodRow label="Software" items={software} emptyText="None named" />
         </dl>
       </div>
 

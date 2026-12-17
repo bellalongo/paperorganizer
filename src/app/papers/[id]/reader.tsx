@@ -205,10 +205,10 @@ function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
         {known.map((a) => (
           <li key={a.id} className="rounded-lg border border-line bg-panel p-3">
             <div className="flex items-baseline justify-between gap-2">
-              <span className={`font-medium ${a.flagged ? "text-amber-700 dark:text-amber-400" : ""}`}>
+              <Link href={`/authors/${a.id}`} className={`font-medium hover:underline ${a.flagged ? "text-amber-700 dark:text-amber-400" : ""}`}>
                 {a.flagged && "★ "}
                 {a.name}
-              </span>
+              </Link>
               <FlagButton author={a} />
             </div>
             {a.papers.length > 0 && (
@@ -239,7 +239,9 @@ function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
           <ul className="space-y-0.5">
             {others.map((a) => (
               <li key={a.id} className="flex items-baseline justify-between gap-2">
-                <span className="text-fg-2">{a.name}</span>
+                <Link href={`/authors/${a.id}`} className="text-fg-2 hover:underline">
+                  {a.name}
+                </Link>
                 <FlagButton author={a} />
               </li>
             ))}

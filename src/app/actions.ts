@@ -102,3 +102,16 @@ export async function toggleAuthorFlag(authorId: number) {
     });
   revalidatePath("/", "layout");
 }
+
+/** Your private note about an author (shown on their author page). */
+export async function saveAuthorNote(authorId: number, note: string) {
+  const user = await requireUser();
+  const text = String(note ?? "").slice(0, 20_000);
+  await db
+    .insert(schema.userAuthors)
+    .values({ userId: user.id, authorId, note: text })
+    .onConflictDoUpdate({
+      target: [schema.userAuthors.userId, schema.userAuthors.authorId],
+      set: { note: text, updatedAt: new Date() },
+    });
+}

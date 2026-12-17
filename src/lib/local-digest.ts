@@ -12,7 +12,7 @@
 
 export type LocalDigest = {
   keywords: string[];
-  methods: { approach: string[]; machineLearning: string[]; data: string[] };
+  methods: { approach: string[]; machineLearning: string[]; data: string[]; software: string[] };
   keySentences: string[];
 };
 
@@ -47,41 +47,127 @@ const ML: Record<string, string[]> = {
   Emulator: ["emulator", "emulators", "surrogate model"],
 };
 
+/** Basic method categories: what kind of work the paper does. */
 const APPROACH: Record<string, string[]> = {
-  MCMC: ["MCMC", "markov chain monte carlo", "emcee", "hamiltonian monte carlo"],
-  "Nested sampling": ["nested sampling", "dynesty", "MultiNest", "UltraNest"],
-  "Bayesian inference": ["bayesian", "posterior distribution", "posterior distributions"],
-  "Monte Carlo": ["monte carlo"],
-  "Hydrodynamic simulations": ["hydrodynamic simulation", "hydrodynamic simulations", "hydrodynamical simulation", "hydrodynamical simulations", "smoothed particle hydrodynamics", "SPH"],
-  "MHD simulations": ["magnetohydrodynamic", "magnetohydrodynamics", "MHD"],
-  "N-body simulations": ["n-body"],
-  "Cosmological simulations": ["cosmological simulation", "cosmological simulations", "IllustrisTNG", "EAGLE"],
-  "Radiative transfer": ["radiative transfer"],
-  "Particle-in-cell simulations": ["particle-in-cell", "PIC simulation", "PIC simulations"],
-  "Stellar evolution models": ["stellar evolution", "MESA", "evolutionary tracks", "isochrones", "isochrone"],
-  "Population synthesis": ["population synthesis"],
-  Spectroscopy: ["spectroscopy", "spectroscopic", "spectra", "spectrograph"],
-  Photometry: ["photometry", "photometric", "light curve", "light curves", "lightcurve", "lightcurves"],
+  Photometry: ["photometry", "photometric", "aperture photometry", "PSF photometry", "magnitudes", "color-magnitude"],
+  Spectroscopy: ["spectroscopy", "spectroscopic", "spectra", "spectrograph", "spectrum"],
+  "Emission line analysis": [
+    "emission line", "emission lines", "emission-line", "line ratio", "line ratios", "line flux", "line fluxes",
+    "equivalent width", "equivalent widths", "BPT", "Hα", "H-alpha", "Halpha", "H α", "Hβ", "[O III]", "[OIII]",
+    "[N II]", "[NII]", "[S II]", "[SII]", "Lyα", "Lyman-alpha", "Ly-alpha", "recombination line", "forbidden line",
+  ],
+  "Absorption line analysis": ["absorption line", "absorption lines", "absorption-line", "absorber", "absorbers", "column density", "column densities"],
+  "Light curve modeling": [
+    "light curve", "light curves", "lightcurve", "lightcurves", "light-curve", "transit fitting", "transit model",
+    "transit modelling", "transit modeling", "phase curve", "phase curves", "eclipse modelling", "eclipse modeling",
+  ],
+  "SED fitting": ["SED fitting", "SED modelling", "SED modeling", "spectral energy distribution", "spectral energy distributions"],
+  "Spectral fitting": ["spectral fitting", "spectral modelling", "spectral modeling", "spectral analysis", "line fitting", "full-spectrum fitting"],
+  "Image processing / drizzling": [
+    "drizzle", "drizzled", "drizzling", "image reduction", "image subtraction", "difference imaging", "image stacking",
+    "mosaic", "mosaics", "deblending", "source extraction", "PSF modelling", "PSF modeling", "PSF subtraction",
+  ],
+  "Data reduction / pipeline": ["data reduction", "reduction pipeline", "calibration pipeline", "pipeline", "calibration"],
+  Imaging: ["imaging", "direct imaging", "high-contrast imaging", "coronagraph", "coronagraphic", "morphology", "morphologies"],
   Astrometry: ["astrometry", "astrometric", "proper motions", "parallaxes"],
-  Interferometry: ["interferometry", "interferometric", "VLBI"],
-  "High-contrast imaging": ["direct imaging", "high-contrast imaging", "coronagraph", "coronagraphic"],
-  Asteroseismology: ["asteroseismology", "asteroseismic", "helioseismology", "oscillation modes"],
-  "Transit photometry": ["transit photometry", "transit light curve", "transit light curves", "transiting"],
+  Interferometry: ["interferometry", "interferometric", "VLBI", "aperture synthesis"],
+  Polarimetry: ["polarimetry", "polarimetric", "polarization", "polarisation"],
+  "Timing analysis": ["timing analysis", "periodogram", "lomb-scargle", "pulsar timing", "time-series analysis", "time series analysis", "periodicity", "variability"],
   "Radial velocities": ["radial velocity", "radial velocities", "doppler spectroscopy"],
-  Microlensing: ["microlensing"],
-  "Gravitational lensing": ["gravitational lensing", "strong lensing", "weak lensing"],
-  "SED fitting": ["SED fitting", "spectral energy distribution", "spectral energy distributions"],
-  "Spectral fitting": ["spectral fitting", "spectral modelling", "spectral modeling", "line fitting"],
-  "Timing analysis": ["timing analysis", "periodogram", "lomb-scargle", "pulsar timing", "time-series analysis", "time series analysis"],
-  "Atmospheric retrieval": ["atmospheric retrieval", "atmospheric retrievals", "retrieval analysis"],
-  Polarimetry: ["polarimetry", "polarimetric"],
-  "Dynamical modeling": ["dynamical modelling", "dynamical modeling", "jeans modelling", "jeans modeling", "orbit integration", "orbital integration"],
-  "Clustering statistics": ["power spectrum", "correlation function", "two-point correlation", "bispectrum"],
-  "Semi-analytic model": ["semi-analytic", "semi-analytical"],
-  "Analytic model": ["analytic model", "analytical model", "analytic solution", "analytical solution", "analytic expression", "analytical expression"],
-  "Numerical simulations": ["numerical simulation", "numerical simulations"],
-  Gyrochronology: ["gyrochronology"],
-  "Chemical abundances": ["abundance analysis", "chemical abundances", "elemental abundances"],
+  Asteroseismology: ["asteroseismology", "asteroseismic", "helioseismology", "oscillation modes"],
+  "Statistical inference": [
+    "MCMC", "markov chain monte carlo", "bayesian", "posterior", "nested sampling", "maximum likelihood",
+    "likelihood analysis", "monte carlo", "hierarchical model", "hierarchical bayesian",
+  ],
+  Simulations: [
+    "simulation", "simulations", "simulated", "hydrodynamic", "hydrodynamical", "magnetohydrodynamic", "MHD",
+    "n-body", "particle-in-cell", "PIC simulation", "PIC simulations", "SPH", "zoom-in",
+  ],
+  "Theory / analytic model": ["analytic model", "analytical model", "analytic solution", "analytical solution", "analytic expression", "theoretical model", "theoretical framework", "semi-analytic", "semi-analytical"],
+  // Not bare "experiment": "CMB experiments" are telescopes.
+  "Experiment / lab": ["laboratory", "lab experiment", "lab experiments", "laboratory experiment", "laboratory experiments", "experimentally", "measured in the lab", "cross-section measurements", "laboratory measurements", "laboratory spectra"],
+  Instrumentation: ["instrument design", "detector development", "detector characterization", "prototype", "commissioning", "optical design", "instrument performance", "on-sky performance"],
+  "Radiative transfer modeling": ["radiative transfer", "photoionization model", "photoionization models", "photoionisation"],
+  "Stellar modeling": ["stellar evolution", "evolutionary tracks", "isochrones", "isochrone", "stellar models", "population synthesis"],
+  "Dynamical modeling": ["dynamical modelling", "dynamical modeling", "jeans modelling", "jeans modeling", "orbit integration", "orbital integration", "kinematic modelling", "kinematic modeling"],
+  "Lensing analysis": ["gravitational lensing", "strong lensing", "weak lensing", "microlensing", "lens model", "lens modelling", "lens modeling"],
+  "Atmospheric retrieval": ["atmospheric retrieval", "atmospheric retrievals", "retrieval analysis", "retrievals"],
+  "Clustering / cosmology statistics": ["power spectrum", "correlation function", "two-point correlation", "bispectrum", "cosmological constraints"],
+  "Chemical abundances": ["abundance analysis", "chemical abundances", "elemental abundances", "metallicity", "metallicities"],
+  "Catalog / population study": ["catalog", "catalogue", "census", "population study", "statistical sample", "volume-limited", "magnitude-limited"],
+};
+
+/** Named software packages and codes. */
+const SOFTWARE: Record<string, string[]> = {
+  MOSFiT: ["MOSFiT", "MOSFIT"],
+  Bagpipes: ["Bagpipes", "BAGPIPES"],
+  Prospector: ["Prospector"],
+  Scarlet: ["Scarlet", "scarlet2", "SCARLET"],
+  CIGALE: ["CIGALE"],
+  FSPS: ["FSPS"],
+  BEAGLE: ["BEAGLE"],
+  "EAZY": ["EAZY", "eazy-py"],
+  pPXF: ["pPXF", "ppxf"],
+  STARLIGHT: ["STARLIGHT"],
+  Cloudy: ["Cloudy", "CLOUDY"],
+  MAPPINGS: ["MAPPINGS"],
+  BPASS: ["BPASS"],
+  Starburst99: ["Starburst99"],
+  MESA: ["MESA"],
+  "MIST / PARSEC": ["MIST", "PARSEC"],
+  emcee: ["emcee"],
+  dynesty: ["dynesty"],
+  "MultiNest / UltraNest": ["MultiNest", "PyMultiNest", "UltraNest"],
+  Astropy: ["astropy", "Astropy"],
+  photutils: ["photutils"],
+  "Source Extractor": ["SExtractor", "Source Extractor", "SourceExtractor"],
+  GALFIT: ["GALFIT"],
+  "The Tractor": ["Tractor"],
+  DrizzlePac: ["DrizzlePac", "AstroDrizzle", "astrodrizzle"],
+  "JWST pipeline": ["JWST pipeline", "jwst pipeline", "JWST Science Calibration Pipeline"],
+  PypeIt: ["PypeIt"],
+  IRAF: ["IRAF"],
+  CASA: ["CASA"],
+  lightkurve: ["lightkurve", "Lightkurve"],
+  "batman": ["batman"],
+  juliet: ["juliet"],
+  allesfitter: ["allesfitter"],
+  "exoplanet (code)": ["exoplanet code", "exoplanet package"],
+  "petitRADTRANS": ["petitRADTRANS", "pRT"],
+  TauREx: ["TauREx"],
+  PICASO: ["PICASO"],
+  POSEIDON: ["POSEIDON"],
+  "RADMC-3D": ["RADMC-3D", "RADMC3D"],
+  XSPEC: ["XSPEC", "Xspec"],
+  Sherpa: ["Sherpa"],
+  "HEASoft / CIAO": ["HEASoft", "HEASOFT", "CIAO"],
+  Fermipy: ["Fermipy", "fermipy"],
+  Gammapy: ["Gammapy", "gammapy"],
+  Bilby: ["Bilby", "bilby"],
+  PyCBC: ["PyCBC"],
+  LALSuite: ["LALSuite", "LALInference"],
+  "SALT2 / SALT3": ["SALT2", "SALT3"],
+  SNANA: ["SNANA"],
+  Redback: ["Redback", "redback"],
+  CAMB: ["CAMB"],
+  "CLASS (Boltzmann code)": ["CLASS Boltzmann", "class code"],
+  Cobaya: ["Cobaya"],
+  CosmoSIS: ["CosmoSIS"],
+  healpy: ["healpy", "HEALPix"],
+  GADGET: ["GADGET", "GADGET-4", "Gadget"],
+  AREPO: ["AREPO", "Arepo"],
+  RAMSES: ["RAMSES"],
+  Enzo: ["Enzo", "ENZO"],
+  FLASH: ["FLASH code"],
+  "Athena++": ["Athena++", "Athena"],
+  PLUTO: ["PLUTO code", "PLUTO"],
+  REBOUND: ["REBOUND"],
+  galpy: ["galpy"],
+  AGAMA: ["AGAMA"],
+  "PyTorch": ["PyTorch"],
+  TensorFlow: ["TensorFlow"],
+  JAX: ["JAX"],
+  "scikit-learn": ["scikit-learn", "sklearn"],
 };
 
 const DATA: Record<string, string[]> = {
@@ -327,14 +413,19 @@ export function localDigest(paper: { title: string; abstract: string }, corpus: 
     .map((r) => r.s);
 
   const machineLearning = matchVocabulary(text, ML);
-  const approach = matchVocabulary(text, APPROACH).filter(
-    // "Numerical simulations" is redundant next to a specific kind of simulation.
-    (a, _, all) => !(a === "Numerical simulations" && all.some((b) => b !== a && b.endsWith("simulations"))),
-  );
+  const approach = matchVocabulary(text, APPROACH);
+  // "Spectroscopy" is implied by the more specific spectral categories.
+  const specific = ["Emission line analysis", "Absorption line analysis", "Spectral fitting", "Radial velocities"];
+  const methods = approach.includes("Spectroscopy") && approach.some((a) => specific.includes(a)) ? approach.filter((a) => a !== "Spectroscopy") : approach;
 
   return {
     keywords: display,
-    methods: { approach: approach.slice(0, 5), machineLearning, data: matchVocabulary(text, DATA) },
+    methods: {
+      approach: methods.slice(0, 5),
+      machineLearning,
+      data: matchVocabulary(text, DATA),
+      software: matchVocabulary(text, SOFTWARE),
+    },
     keySentences: ranked,
   };
 }

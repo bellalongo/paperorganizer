@@ -180,3 +180,33 @@ async function queryApi(params: Record<string, string>): Promise<ArxivPaper[]> {
     };
   });
 }
+
+const authorCache = new Map<string, { at: number; papers: ArxivPaper[] }>();
+
+/**
+ * An author's most recent arXiv papers (any category). arXiv's author search matches
+ * "surname_initial", so results are filtered to authors with the same surname and first initial.
+ */
+export async function fetchAuthorRecent(name: string, max = 12): Promise<ArxivPaper[]> {
+  const ascii = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  const parts = ascii(name).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return [];
+  const surname = parts.at(-1)!;
+  const initial = parts[0][0];
+  const key = `${surname}_${initial}`.toLowerCase();
+
+  const hit = authorCache.get(key);
+  if (hit && Date.now() - hit.at < 6 * 3600_000) return hit.papers;
+
+  const query = parts.length > 1 ? `au:${surname}_${initial}` : `au:${surname}`;
+  const papers = (await queryApi({ search_query: query, sortBy: "submittedDate", sortOrder: "descending", max_results: String(max * 2) }))
+    .filter((p) =>
+      p.authors.some((a) => {
+        const ap = ascii(a).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+        return ap.at(-1)?.toLowerCase() === surname.toLowerCase() && (parts.length === 1 || ap[0]?.[0]?.toLowerCase() === initial.toLowerCase());
+      }),
+    )
+    .slice(0, max);
+  authorCache.set(key, { at: Date.now(), papers });
+  return papers;
+}

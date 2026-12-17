@@ -16,13 +16,18 @@ const InsightsSchema = z.object({
   methods: z.object({
     approach: z
       .array(z.string())
-      .describe("Core analysis or modeling techniques, e.g. 'MCMC fitting', 'hydrodynamic simulations', 'spectral energy distribution modeling'."),
+      .describe(
+        "2-5 basic method categories, short and general, e.g. 'Photometry', 'Emission line analysis', 'Light curve modeling', 'Image processing / drizzling', 'SED fitting', 'Simulations', 'Experiment / lab', 'Statistical inference'.",
+      ),
     machineLearning: z
       .array(z.string())
       .describe("Machine learning methods actually used in the work (e.g. 'random forest', 'normalizing flows'). Empty if none."),
     data: z
       .array(z.string())
       .describe("Named datasets, surveys, catalogs, telescopes, or instruments used, e.g. 'Gaia DR3', 'TESS', 'Fermi-LAT'. Empty if purely theoretical."),
+    software: z
+      .array(z.string())
+      .describe("Named software packages or codes used, e.g. 'MOSFiT', 'Bagpipes', 'Prospector', 'scarlet', 'emcee', 'MESA'. Empty if none named."),
   }),
 });
 

@@ -11,13 +11,13 @@ export function FetchButton() {
 
   return (
     <div className="flex flex-col items-end gap-1 text-sm">
-      <div className="flex overflow-hidden rounded-md border border-zinc-300 dark:border-zinc-700">
+      <div className="flex items-center gap-2">
         <select
           value={range}
           onChange={(e) => setRange(e.target.value as Range)}
           disabled={pending}
           aria-label="Time range"
-          className="border-r border-zinc-300 bg-white px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-900"
+          className="rounded-md border border-line bg-surface py-1.5 pl-2.5 pr-8"
         >
           {Object.entries(RANGES).map(([key, r]) => (
             <option key={key} value={key}>
@@ -43,13 +43,13 @@ export function FetchButton() {
               }
             })
           }
-          className="bg-zinc-900 px-3 py-1.5 font-medium text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+          className="rounded-md bg-accent-solid px-3.5 py-1.5 font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
         >
           {pending ? "Fetching…" : "Fetch papers"}
         </button>
       </div>
-      {pending && <span className="text-xs text-zinc-500">Asking arXiv…</span>}
-      {message && !pending && <span className="max-w-xs text-right text-xs text-zinc-500">{message}</span>}
+      {pending && <span className="text-xs text-muted">Asking arXiv…</span>}
+      {message && !pending && <span className="max-w-xs text-right text-xs text-muted">{message}</span>}
     </div>
   );
 }

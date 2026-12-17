@@ -3,7 +3,7 @@ import type { FeedPaper } from "@/lib/feed";
 import type { LocalDigest } from "@/lib/local-digest";
 import type { Reason } from "@/lib/relevance";
 import type { PaperInsights as Insights } from "@/db/schema";
-import { setPaperStatus, toggleAuthorFlag, toggleQueue, toggleStar } from "./actions";
+import { setPaperStatus, toggleQueue, toggleStar } from "./actions";
 import { Highlight } from "./highlight";
 import { PaperInsights } from "./paper-insights";
 
@@ -155,18 +155,16 @@ function AuthorName({ author }: { author: FeedPaper["authors"][number] }) {
       ? "font-medium text-fg underline decoration-dotted underline-offset-2"
       : "";
   const title = author.flagged
-    ? "Flagged: someone you should recognize. Click to unflag."
+    ? "Flagged: someone you should recognize. Click for their author page."
     : author.readCount > 0
-      ? `You've read ${author.readCount} paper${author.readCount > 1 ? "s" : ""} by them. Click to flag.`
-      : "Click to flag as someone you should recognize";
+      ? `You've read ${author.readCount} paper${author.readCount > 1 ? "s" : ""} by them. Click for their author page.`
+      : "Their papers, your notes on them, institution, and research areas";
 
   return (
-    <form action={toggleAuthorFlag.bind(null, author.id)} className="inline">
-      <button className={`inline text-left hover:text-amber-600 ${style}`} title={title}>
-        {author.flagged && "★ "}
-        {author.name}
-      </button>
-    </form>
+    <Link href={`/authors/${author.id}`} className={`hover:text-accent hover:underline ${style}`} title={title}>
+      {author.flagged && "★ "}
+      {author.name}
+    </Link>
   );
 }
 
