@@ -17,6 +17,8 @@ export type TermHit = {
   status: "new" | "read" | "skipped";
   starred: boolean;
   queued: boolean;
+  /** You've annotated it or written notes on it. */
+  annotated: boolean;
   /** How central the term is to this paper; only for ordering. */
   score: number;
   /** A sentence from the abstract that mentions the term, if one does. */
@@ -55,6 +57,8 @@ export async function searchTerm(userId: string, term: string, kind: TermKind = 
       status: sql<"new" | "read" | "skipped">`coalesce(${userPapers.status}, 'new')`,
       starred: sql<boolean>`coalesce(${userPapers.starred}, 0)`.mapWith(Boolean),
       queued: sql<boolean>`${userPapers.queuedAt} is not null`.mapWith(Boolean),
+      annotated: sql<boolean>`(exists (select 1 from ${schema.annotations} a where a.paper_id = ${papers.id} and a.user_id = ${userId})
+        or exists (select 1 from ${schema.notes} n where n.paper_id = ${papers.id} and n.user_id = ${userId} and trim(n.body) != ''))`.mapWith(Boolean),
     })
     .from(papers)
     .leftJoin(userPapers, and(eq(userPapers.paperId, papers.id), eq(userPapers.userId, userId)));

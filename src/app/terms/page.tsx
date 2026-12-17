@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getInterests } from "@/lib/feed";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
-import { relatedTerms, searchTerm } from "@/lib/term-search";
+import { relatedTerms, searchTerm, type TermHit } from "@/lib/term-search";
 import { KIND_LABELS, TERM_KINDS, termHref, type TermKind } from "@/lib/terms";
 import { addKeyword } from "../actions";
 import { AppearanceSync } from "../appearance";
@@ -62,6 +62,11 @@ async function Results({ searchParams }: PageProps<"/terms">) {
   const sinceText = (days: number) =>
     cutoff(days)?.toLocaleDateString(undefined, { month: "short", day: "numeric" }) ?? "";
   const shown = all ? hits : hits.slice(0, SHOW);
+  // Papers you've saved (read, starred, queued, or annotated) that are older than the range.
+  const rangeStart = cutoff(range.days);
+  const olderSaved = rangeStart
+    ? allHits.filter((h) => h.publishedAt < rangeStart && (h.status === "read" || h.starred || h.queued || h.annotated))
+    : [];
   const read = hits.filter((h) => h.status === "read").length;
 
   return (
@@ -154,55 +159,9 @@ async function Results({ searchParams }: PageProps<"/terms">) {
         </p>
       ) : (
         <ol className="space-y-3">
-          {shown.map((h) => {
-            const href = `/papers/${encodeURIComponent(h.id)}`;
-            return (
-              <li key={h.id} className="rounded-3xl border border-line bg-surface p-5 bubble">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  {h.status === "read" && <Badge tone="read">Read</Badge>}
-                  {h.queued && <Badge tone="queued">To read</Badge>}
-                  {h.starred && <Badge>★ Starred</Badge>}
-                  <span className="text-faint">{h.publishedAt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
-                </div>
-                <h2 className="mt-2 font-sans text-base font-bold leading-snug">
-                  <Link href={href} className="hover:underline">
-                    <MathText text={h.title} renderText={(s) => (kind === "term" ? <Highlight text={s} keywords={[q]} /> : s)} />
-                  </Link>
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  {h.authors.map((a, i) => (
-                    <span key={a.id}>
-                      {i > 0 && ", "}
-                      <Link href={`/authors/${a.id}`} className="hover:text-accent hover:underline">
-                        {a.name}
-                      </Link>
-                    </span>
-                  ))}
-                  {h.authorCount > h.authors.length && <span className="text-faint"> +{h.authorCount - h.authors.length} more</span>}
-                </p>
-                {h.snippet && (
-                  <p className="mt-2 text-sm leading-relaxed text-fg-2">
-                    <MathText text={h.snippet} renderText={(s) => <Highlight text={s} keywords={[q]} />} />
-                  </p>
-                )}
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {h.digest.keywords.map((k) => (
-                    <Link
-                      key={k}
-                      href={termHref(k)}
-                      className={`rounded-md px-2.5 py-0.5 text-xs ring-1 ${
-                        k.toLowerCase() === q.toLowerCase()
-                          ? "bg-accent-soft text-accent ring-accent-solid/40"
-                          : "bg-chip text-fg-2 ring-line hover:bg-accent-soft hover:text-accent"
-                      }`}
-                    >
-                      {k}
-                    </Link>
-                  ))}
-                </div>
-              </li>
-            );
-          })}
+          {shown.map((h) => (
+            <HitCard key={h.id} h={h} q={q} kind={kind} />
+          ))}
           {shown.length < hits.length && (
             <li>
               <Link
@@ -215,7 +174,73 @@ async function Results({ searchParams }: PageProps<"/terms">) {
           )}
         </ol>
       )}
+
+      {q && olderSaved.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-3xl">
+            <span className="text-accent">*</span> From your papers
+            <span className="ml-2 font-mono text-xs text-muted">
+              {olderSaved.length} older than {sinceText(range.days)}
+            </span>
+          </h2>
+          <ol className="space-y-3">
+            {olderSaved.map((h) => (
+              <HitCard key={h.id} h={h} q={q} kind={kind} />
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
+  );
+}
+
+function HitCard({ h, q, kind }: { h: TermHit; q: string; kind: TermKind }) {
+  const href = `/papers/${encodeURIComponent(h.id)}`;
+  return (
+    <li className="rounded-3xl border border-line bg-surface p-5 bubble">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        {h.status === "read" && <Badge tone="read">Read</Badge>}
+        {h.queued && <Badge tone="queued">To read</Badge>}
+        {h.starred && <Badge>★ Starred</Badge>}
+        <span className="text-faint">{h.publishedAt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
+      </div>
+      <h2 className="mt-2 font-sans text-base font-bold leading-snug">
+        <Link href={href} className="hover:underline">
+          <MathText text={h.title} renderText={(s) => (kind === "term" ? <Highlight text={s} keywords={[q]} /> : s)} />
+        </Link>
+      </h2>
+      <p className="mt-1 text-sm text-muted">
+        {h.authors.map((a, i) => (
+          <span key={a.id}>
+            {i > 0 && ", "}
+            <Link href={`/authors/${a.id}`} className="hover:text-accent hover:underline">
+              {a.name}
+            </Link>
+          </span>
+        ))}
+        {h.authorCount > h.authors.length && <span className="text-faint"> +{h.authorCount - h.authors.length} more</span>}
+      </p>
+      {h.snippet && (
+        <p className="mt-2 text-sm leading-relaxed text-fg-2">
+          <MathText text={h.snippet} renderText={(s) => <Highlight text={s} keywords={[q]} />} />
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-1">
+        {h.digest.keywords.map((k) => (
+          <Link
+            key={k}
+            href={termHref(k)}
+            className={`rounded-md px-2.5 py-0.5 text-xs ring-1 ${
+              k.toLowerCase() === q.toLowerCase()
+                ? "bg-accent-soft text-accent ring-accent-solid/40"
+                : "bg-chip text-fg-2 ring-line hover:bg-accent-soft hover:text-accent"
+            }`}
+          >
+            {k}
+          </Link>
+        ))}
+      </div>
+    </li>
   );
 }
 

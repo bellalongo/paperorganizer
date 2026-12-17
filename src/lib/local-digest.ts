@@ -1,8 +1,10 @@
 /**
- * Free, instant paper digest from the title + abstract: no AI, no network.
+ * Free, instant paper digest: no AI, no network. Uses the title + abstract, plus the full text when
+ * we have it (downloaded from arXiv's HTML version alongside the figures).
  *
- * - Relevant words: phrases (1–3 words) frequent in this paper but rare across all stored
- *   astro-ph papers (TF-IDF), so generic words like "results" or "model" drop out.
+ * - Key terms: astronomy concepts from the Unified Astronomy Thesaurus and named objects
+ *   ("NGC 628", "SN 1987A") that are central to this paper but not common across your library.
+ *   Only if too few are found, specific multi-word phrases built from astronomy vocabulary fill in.
  * - Methods / ML / data: matched against curated lists of techniques, ML methods, and
  *   surveys/telescopes/instruments.
  * - Key sentences: the abstract's most informative sentences, in their original order.
@@ -10,13 +12,15 @@
  * Pure functions; the caller supplies corpus document frequencies.
  */
 
+import { findConcepts, findObjects, isAstroWord, type ConceptHit } from "./astro-terms";
+
 export type LocalDigest = {
   keywords: string[];
   methods: { approach: string[]; machineLearning: string[]; data: string[]; software: string[] };
   keySentences: string[];
 };
 
-export type Corpus = { docs: number; df: Map<string, number> };
+export type Corpus = { docs: number; df: Map<string, number>; conceptDf: Map<number, number> };
 
 // ---------- curated vocabularies ----------
 // display name → patterns. A pattern containing a capital letter must match exactly (so "MAGIC" the
@@ -50,7 +54,8 @@ const ML: Record<string, string[]> = {
 /** Basic method categories: what kind of work the paper does. */
 const APPROACH: Record<string, string[]> = {
   Photometry: ["photometry", "photometric", "aperture photometry", "PSF photometry", "magnitudes", "color-magnitude"],
-  Spectroscopy: ["spectroscopy", "spectroscopic", "spectra", "spectrograph", "spectrum"],
+  // Not bare "spectrum"/"spectra": "power spectrum" and "energy spectrum" aren't spectroscopy.
+  Spectroscopy: ["spectroscopy", "spectroscopic", "spectrograph", "spectrographs", "optical spectra", "infrared spectra", "UV spectra", "X-ray spectra", "emission spectra", "absorption spectra", "spectral lines"],
   "Emission line analysis": [
     "emission line", "emission lines", "emission-line", "line ratio", "line ratios", "line flux", "line fluxes",
     "equivalent width", "equivalent widths", "BPT", "Hα", "H-alpha", "Halpha", "H α", "Hβ", "[O III]", "[OIII]",
@@ -68,7 +73,7 @@ const APPROACH: Record<string, string[]> = {
     "mosaic", "mosaics", "deblending", "source extraction", "PSF modelling", "PSF modeling", "PSF subtraction",
   ],
   "Data reduction / pipeline": ["data reduction", "reduction pipeline", "calibration pipeline", "pipeline", "calibration"],
-  Imaging: ["imaging", "direct imaging", "high-contrast imaging", "coronagraph", "coronagraphic", "morphology", "morphologies"],
+  Imaging: ["imaging", "direct imaging", "high-contrast imaging", "coronagraph", "coronagraphic"],
   Astrometry: ["astrometry", "astrometric", "proper motions", "parallaxes"],
   Interferometry: ["interferometry", "interferometric", "VLBI", "aperture synthesis"],
   Polarimetry: ["polarimetry", "polarimetric", "polarization", "polarisation"],
@@ -348,25 +353,47 @@ export function documentTerms(title: string, abstract: string): Set<string> {
 
 export function buildCorpus(docs: { title: string; abstract: string }[]): Corpus {
   const df = new Map<string, number>();
-  for (const d of docs) for (const t of documentTerms(d.title, d.abstract)) df.set(t, (df.get(t) ?? 0) + 1);
-  return { docs: docs.length, df };
+  const conceptDf = new Map<number, number>();
+  for (const d of docs) {
+    for (const t of documentTerms(d.title, d.abstract)) df.set(t, (df.get(t) ?? 0) + 1);
+    for (const id of findConcepts(plainText(`${d.title}. ${d.abstract}`)).keys()) conceptDf.set(id, (conceptDf.get(id) ?? 0) + 1);
+  }
+  return { docs: docs.length, df, conceptDf };
 }
 
 const compiled = new WeakMap<Record<string, string[]>, [string, RegExp[]][]>();
 
-function matchVocabulary(text: string, vocab: Record<string, string[]>): string[] {
+/** How often each vocabulary entry is mentioned in `text`. */
+function countVocabulary(text: string, vocab: Record<string, string[]>): Map<string, number> {
   let entries = compiled.get(vocab);
   if (!entries) {
     entries = Object.entries(vocab).map(([name, patterns]) => [
       name,
       patterns.map(
-        (p) => new RegExp(`(?<![\\p{L}\\p{N}-])${escapeRegex(p)}(?![\\p{L}\\p{N}])`, /[A-Z]/.test(p) ? "u" : "iu"),
+        (p) => new RegExp(`(?<![\\p{L}\\p{N}-])${escapeRegex(p)}(?![\\p{L}\\p{N}])`, /[A-Z]/.test(p) ? "gu" : "giu"),
       ),
     ]);
     compiled.set(vocab, entries);
   }
   const t = text.replace(/Australian Square Kilometre Array Pathfinder/g, "ASKAP");
-  return entries.filter(([, res]) => res.some((re) => re.test(t))).map(([name]) => name);
+  const out = new Map<string, number>();
+  for (const [name, res] of entries) {
+    const n = res.reduce((sum, re) => sum + (t.match(re)?.length ?? 0), 0);
+    if (n) out.set(name, n);
+  }
+  return out;
+}
+
+/**
+ * Methods/data/software used: anything named in the title or abstract, plus things the full text
+ * mentions repeatedly (a single mention in the body is usually related work, not this paper).
+ */
+function matchVocabulary(text: string, vocab: Record<string, string[]>, body?: string): string[] {
+  const head = countVocabulary(text, vocab);
+  const names = new Set(head.keys());
+  if (body) for (const [name, n] of countVocabulary(body, vocab)) if (n >= 3) names.add(name);
+  // Keep the vocabulary's order (roughly most to least common).
+  return Object.keys(vocab).filter((n) => names.has(n));
 }
 
 function splitSentences(text: string): string[] {
@@ -377,14 +404,125 @@ function splitSentences(text: string): string[] {
     .filter((s) => s.length > 20);
 }
 
+// ---------- key terms ----------
+
+const MAX_TERMS = 6;
+
+function pickKeyTerms(
+  { title, abstract, body }: { title: string; abstract: string; body: string },
+  corpus: Corpus,
+  phrases: { term: string; score: number }[],
+): string[] {
+  const N = Math.max(corpus.docs, 1);
+  const [inTitle, inAbstract, inBody] = [findConcepts(title), findConcepts(abstract), body ? findConcepts(body) : new Map<number, ConceptHit>()];
+  const candidates: { term: string; score: number }[] = [];
+
+  for (const id of new Set([...inTitle.keys(), ...inAbstract.keys(), ...inBody.keys()])) {
+    const t = inTitle.get(id)?.count ?? 0;
+    const a = inAbstract.get(id)?.count ?? 0;
+    const b = inBody.get(id)?.count ?? 0;
+    if (!t && !a && b < 3) continue; // mentioned only in passing in the body
+    const df = corpus.conceptDf.get(id) ?? 0;
+    if (df / N > 0.15 && !t) continue; // common across your library: not distinctive
+    const hit = (inAbstract.get(id) ?? inTitle.get(id) ?? inBody.get(id))!;
+    const idf = Math.log((N + 1) / (df + 1));
+    const specificity = 1 + 0.12 * hit.depth + (hit.form.includes(" ") ? 0.25 : 0);
+    candidates.push({ term: caseLike(hit.form, `${abstract}\n${body}`), score: (3 * t + 1.5 * a + Math.log2(1 + b)) * idf * specificity });
+  }
+
+  // Named objects are very specific, so they rank highly when they're in the title or abstract.
+  const [oTitle, oAbstract, oBody] = [findObjects(title), findObjects(abstract), findObjects(body)];
+  for (const name of new Set([...oTitle.keys(), ...oAbstract.keys(), ...oBody.keys()])) {
+    const t = oTitle.get(name) ?? 0;
+    const a = oAbstract.get(name) ?? 0;
+    const b = oBody.get(name) ?? 0;
+    if (!t && !a && b < 4) continue;
+    candidates.push({ term: name, score: (3 * t + 1.5 * a + Math.log2(1 + b)) * Math.log(N + 1) * 1.3 });
+  }
+
+  candidates.sort((x, y) => y.score - x.score);
+  const chosen: string[] = [];
+  const add = (term: string) => {
+    const k = term.toLowerCase();
+    if (chosen.some((c) => c.toLowerCase().includes(k) || k.includes(c.toLowerCase()))) return;
+    chosen.push(term);
+  };
+  for (const c of candidates) {
+    if (chosen.length >= MAX_TERMS) break;
+    add(c.term);
+  }
+
+  // Too few concepts found: fill in with phrases that are clearly the paper's topic: in both the
+  // title and the abstract, using some astronomy vocabulary, and ending in a noun.
+  if (chosen.length < 4) {
+    const text = `${title}. ${abstract}`;
+    const titleLower = title.toLowerCase();
+    const abstractLower = abstract.toLowerCase();
+    for (const { term } of phrases) {
+      if (chosen.length >= 4) break;
+      const words = term.split(" ");
+      if (words.length < 2 || !words.some(isAstroWord)) continue;
+      if (!titleLower.includes(term) || !abstractLower.includes(term)) continue;
+      if (/(?:able|ible|al|ic|ive|ous|ing|ed|ary|ate|ent|ant|bound)$/.test(words.at(-1)!)) continue;
+      // Skip pieces of a term already chosen ("matter production" when "dark matter" is in).
+      if (chosen.some((c) => words.some((w) => c.toLowerCase().split(" ").includes(w)))) continue;
+      const m = text.match(new RegExp(words.map(escapeRegex).join("[^\\p{L}\\p{N}]+"), "iu"));
+      add(displayForm(m ? m[0] : term));
+    }
+  }
+  return chosen;
+}
+
+/**
+ * Show a concept the way the paper writes it in running text: "spiral arms" even if a title or a
+ * catalog name says "Spiral Arms", but "Gaia", "Kerr", "Newtonian" stay capitalized because the
+ * paper always writes them that way mid-sentence.
+ */
+function caseLike(form: string, text: string) {
+  return form
+    .split(" ")
+    .map((w) => ((w.match(/[A-Z]/g)?.length ?? 0) >= 2 || /\d/.test(w) || isProperName(w, text) ? w : w.toLowerCase()))
+    .join(" ");
+}
+
+/**
+ * A capitalized word is a proper name if the paper never writes it in lowercase and uses it
+ * capitalized right after a lowercase word ("the Milky Way", "using Gaia"), or hyphenated to another
+ * proper name ("Kerr-Newman"). Words inside longer names ("Roman Space Telescope") don't count.
+ * (Regexes are case-sensitive on purpose: with the "i" flag, \p{Ll} would match capitals too.)
+ */
+function isProperName(w: string, text: string, depth = 0): boolean {
+  if (w === w.toLowerCase() || depth > 2) return false;
+  const lower = w.toLowerCase();
+  if (new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(lower)}(?![\\p{L}\\p{N}])`, "u").test(text)) return false;
+  const word = escapeRegex(w);
+  if (new RegExp(`(?:\\p{Ll}|[,;:(])\\s+${word}(?![\\p{L}\\p{N}])`, "u").test(text)) return true;
+  for (const m of text.matchAll(new RegExp(`(\\p{Lu}\\p{L}+)\\s?[-\u2013\u2014]+\\s?${word}(?![\\p{L}\\p{N}])`, "gu"))) {
+    if (isProperName(m[1], text, depth + 1)) return true;
+  }
+  return false;
+}
+
+/** Lowercase Title Case forms ("White Dwarfs" from a title) but keep acronyms and names ("JWST", "Milky Way"). */
+function displayForm(form: string) {
+  const proper = /^(Milky Way|Sun|Moon|Earth|Jupiter|Saturn|Mars|Venus|Mercury|Uranus|Neptune|Pluto|Galactic|Local Group|Magellanic)/;
+  if (proper.test(form)) return form;
+  return form
+    .split(" ")
+    .map((w) => ((w.match(/[A-Z]/g)?.length ?? 0) >= 2 || /\d/.test(w) ? w : w.toLowerCase()))
+    .join(" ");
+}
+
 // ---------- main ----------
 
-export function localDigest(paper: { title: string; abstract: string }, corpus: Corpus): LocalDigest {
+export function localDigest(paper: { title: string; abstract: string; body?: string | null }, corpus: Corpus): LocalDigest {
   const title = plainText(paper.title);
   const abstract = plainText(paper.abstract);
+  const body = paper.body ? plainText(paper.body) : "";
   const text = `${title}. ${abstract}`;
 
   // TF-IDF over candidate phrases; title words count double; multi-word phrases get a bonus.
+  // Used to pick key sentences, and as a fallback for key terms.
   const tf = new Map<string, number>();
   for (const p of candidatePhrases(abstract)) tf.set(p, (tf.get(p) ?? 0) + 1);
   for (const p of candidatePhrases(title)) tf.set(p, (tf.get(p) ?? 0) + 2);
@@ -393,27 +531,13 @@ export function localDigest(paper: { title: string; abstract: string }, corpus: 
     .map(([term, f]) => {
       const df = corpus.df.get(term) ?? 0;
       const n = term.split(" ").length;
-      // Terms seen in only this paper are often typos/numbers; still allowed but not boosted by idf alone.
       const idf = Math.log((N + 1) / (df + 1));
       return { term, score: f * idf * (n === 1 ? 1 : n === 2 ? 1.8 : 2.2) };
     })
     .filter((t) => t.score > 0)
     .sort((a, b) => b.score - a.score);
 
-  const keywords: string[] = [];
-  for (const { term } of scored) {
-    // Skip terms contained in (or containing) one already chosen: "flare" vs "stellar flare".
-    if (keywords.some((k) => k.includes(term) || term.includes(k))) continue;
-    keywords.push(term);
-    if (keywords.length === 6) break;
-  }
-  // Show each keyword as written in the paper ("SDO", not "sdo").
-  const display = keywords.map((k) => {
-    // Words may be separated by anything non-alphanumeric in the paper ("JWST/NIRCam").
-    const m = text.match(new RegExp(k.split(" ").map(escapeRegex).join("[^\\p{L}\\p{N}]+"), "iu"));
-    return m ? m[0] : k;
-  });
-
+  const display = pickKeyTerms({ title, abstract, body }, corpus, scored);
   // Key sentences: score by the top terms they contain, keep the best 3 in reading order.
   const top = new Map(scored.slice(0, 25).map((t) => [t.term, t.score]));
   const sentences = splitSentences(abstract);
@@ -429,8 +553,8 @@ export function localDigest(paper: { title: string; abstract: string }, corpus: 
     .sort((a, b) => a.i - b.i)
     .map((r) => r.s);
 
-  const machineLearning = matchVocabulary(text, ML);
-  const approach = matchVocabulary(text, APPROACH);
+  const machineLearning = matchVocabulary(text, ML, body);
+  const approach = matchVocabulary(text, APPROACH, body);
   // "Spectroscopy" is implied by the more specific spectral categories.
   const specific = ["Emission line analysis", "Absorption line analysis", "Spectral fitting", "Radial velocities"];
   const methods = approach.includes("Spectroscopy") && approach.some((a) => specific.includes(a)) ? approach.filter((a) => a !== "Spectroscopy") : approach;
@@ -440,8 +564,8 @@ export function localDigest(paper: { title: string; abstract: string }, corpus: 
     methods: {
       approach: methods.slice(0, 5),
       machineLearning,
-      data: matchVocabulary(text, DATA),
-      software: matchVocabulary(text, SOFTWARE),
+      data: matchVocabulary(text, DATA, body),
+      software: matchVocabulary(text, SOFTWARE, body),
     },
     keySentences: ranked,
   };

@@ -5,6 +5,7 @@ import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
 import { fetchPaperHtml } from "./arxiv-html";
+import { fullTextDigest } from "./digests";
 
 const MODEL = "claude-opus-5-5";
 
@@ -80,6 +81,9 @@ async function generate(paperId: string, cached: Result | undefined): Promise<Re
     }
   }
 
+  // Free key terms/methods from the whole paper (kept from before if we didn't re-download it).
+  const text = fullText ? await fullTextDigest(paper, fullText) : null;
+
   lastAiAttempt.set(paperId, Date.now());
   const ai = await summarize(paper, fullText);
 
@@ -91,6 +95,8 @@ async function generate(paperId: string, cached: Result | undefined): Promise<Re
     keywords: ai.ok ? ai.data.keywords : null,
     methods: ai.ok ? ai.data.methods : null,
     model: ai.ok ? ai.model : null,
+    textKeywords: text?.keywords ?? cached?.textKeywords ?? null,
+    textMethods: text?.methods ?? cached?.textMethods ?? null,
     aiError: ai.ok ? null : ai.error,
     updatedAt: new Date(),
   };

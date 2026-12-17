@@ -93,6 +93,9 @@ export const paperInsights = sqliteTable("paper_insights", {
   keywords: text("keywords", { mode: "json" }).$type<string[]>(),
   methods: text("methods", { mode: "json" }).$type<PaperMethods>(),
   model: text("model"),
+  /** Free key terms + methods computed from the full text (no AI), when arXiv has an HTML version. */
+  textKeywords: text("text_keywords", { mode: "json" }).$type<string[]>(),
+  textMethods: text("text_methods", { mode: "json" }).$type<PaperMethods>(),
   /** Why the AI part is missing, if it is (e.g. no API credentials). Retried later. */
   aiError: text("ai_error"),
   ...timestamps,

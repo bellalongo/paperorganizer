@@ -1,5 +1,5 @@
 import "server-only";
-import { count } from "drizzle-orm";
+import { count, inArray, isNotNull, and } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { buildCorpus, localDigest, type Corpus, type LocalDigest } from "./local-digest";
 
@@ -18,7 +18,10 @@ async function getCorpus(): Promise<Corpus> {
   return corpus.value;
 }
 
-/** Free local digests (relevant words, methods, key sentences) for the given papers. */
+/**
+ * Free local digests (key terms, methods, key sentences) for the given papers. Where we've already
+ * downloaded a paper's full text, its key terms and methods come from the whole paper.
+ */
 export async function getLocalDigests(papers: { id: string; title: string; abstract: string }[]) {
   const c = await getCorpus();
   const out = new Map<string, LocalDigest>();
@@ -31,5 +34,27 @@ export async function getLocalDigests(papers: { id: string; title: string; abstr
     }
     out.set(p.id, d);
   }
+
+  const ids = papers.map((p) => p.id);
+  for (let i = 0; i < ids.length; i += 500) {
+    const rows = await db
+      .select({ id: schema.paperInsights.paperId, keywords: schema.paperInsights.textKeywords, methods: schema.paperInsights.textMethods })
+      .from(schema.paperInsights)
+      .where(and(inArray(schema.paperInsights.paperId, ids.slice(i, i + 500)), isNotNull(schema.paperInsights.textKeywords)));
+    for (const r of rows) {
+      const d = out.get(r.id)!;
+      out.set(r.id, {
+        ...d,
+        keywords: r.keywords?.length ? r.keywords : d.keywords,
+        methods: r.methods ? { ...r.methods, software: r.methods.software ?? [] } : d.methods,
+      });
+    }
+  }
   return out;
+}
+
+/** Key terms and methods from a paper's full text (plus its title and abstract). */
+export async function fullTextDigest(paper: { title: string; abstract: string }, body: string) {
+  const d = localDigest({ ...paper, body }, await getCorpus());
+  return { keywords: d.keywords, methods: d.methods };
 }

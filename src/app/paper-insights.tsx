@@ -58,9 +58,11 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
 
   // The AI digest, when there is one, replaces the free one.
   const ai = data?.summary ? data : null;
-  const keywords = ai?.keywords?.length ? ai.keywords : local.keywords;
-  const methods = ai?.methods ?? local.methods;
-  const software = ai?.methods?.software?.length ? ai.methods.software : local.methods.software;
+  // Otherwise key terms/methods from the full text (once downloaded), else from the abstract.
+  const free = data?.textKeywords?.length ? { keywords: data.textKeywords, methods: data.textMethods ?? local.methods } : local;
+  const keywords = ai?.keywords?.length ? ai.keywords : free.keywords;
+  const methods = ai?.methods ?? free.methods;
+  const software = ai?.methods?.software?.length ? ai.methods.software : (free.methods.software ?? []);
   const picks = data ? pickFigures(data.figures) : [];
 
   return (
