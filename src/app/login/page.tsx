@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in · Paper Organizer" };
+export const metadata: Metadata = { title: "Sign in · Winnow" };
 
 export default function LoginPage() {
   return (
@@ -10,7 +10,7 @@ export default function LoginPage() {
         <div className="text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- the site icon (ringed planet) */}
           <img src="/icon.svg" alt="" width={64} height={64} className="mx-auto mb-3 h-16 w-16 rounded-2xl shadow-[3px_3px_0_0_var(--ink)]" />
-          <h1 className="text-5xl">Paper Organizer</h1>
+          <h1 className="text-5xl">Winnow</h1>
           <p className="mt-1 text-sm text-muted">Your daily astro-ph, notes, and annotations.</p>
         </div>
         <LoginForm />

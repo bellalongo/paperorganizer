@@ -23,7 +23,7 @@ const vt323 = VT323({
 const APPEARANCE_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("appearance")||"{}"),d=document.documentElement;if(a.mode)d.dataset.mode=a.mode;if(${JSON.stringify(THEMES)}.indexOf(a.theme)>=0)d.dataset.theme=a.theme;if(a.palette)d.dataset.palette=a.palette}catch(e){}`;
 
 export const metadata: Metadata = {
-  title: "Paper Organizer",
+  title: "Winnow",
   description: "Daily arXiv papers, notes, and authors",
 };
 

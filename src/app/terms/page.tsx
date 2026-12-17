@@ -11,7 +11,7 @@ import { Highlight } from "../highlight";
 import { MathText } from "../math-text";
 import { BADGE_TONES, type BadgeTone } from "../status";
 
-export const metadata = { title: "Papers by term · Paper Organizer" };
+export const metadata = { title: "Papers by term · Winnow" };
 
 const SHOW = 60;
 /** Time filters, counted back from the newest paper you've fetched. */

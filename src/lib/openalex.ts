@@ -54,7 +54,7 @@ async function lookup(author: { id: number; name: string }): Promise<schema.Auth
     select: "id,display_name,display_name_alternatives,works_count,cited_by_count,summary_stats,last_known_institutions,topics",
   });
   const res = await fetch(`${API}?${params}`, {
-    headers: { "User-Agent": "paper-organizer (local research app)" },
+    headers: { "User-Agent": "winnow (local research app)" },
     signal: AbortSignal.timeout(10_000),
     cache: "no-store",
   });

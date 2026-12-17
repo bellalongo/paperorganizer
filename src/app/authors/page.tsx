@@ -8,7 +8,7 @@ import { toggleAuthorFlag } from "../actions";
 import { AppearanceSync } from "../appearance";
 import { MathText } from "../math-text";
 
-export const metadata = { title: "Saved authors · Paper Organizer" };
+export const metadata = { title: "Saved authors · Winnow" };
 
 export default function SavedAuthorsPage() {
   return (

@@ -15,7 +15,7 @@ import { CommentIcon, StickyIcon } from "../icons";
 import { MathText } from "../math-text";
 import { BADGE_TONES, type BadgeTone } from "../status";
 
-export const metadata = { title: "My papers · Paper Organizer" };
+export const metadata = { title: "My papers · Winnow" };
 
 const SORTS = {
   recent: "Recent activity",

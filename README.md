@@ -1,4 +1,4 @@
-# Paper Organizer
+# Winnow
 
 A local app that pulls each day's astro-ph papers from arXiv, ranks them by relevance to you, lets you write notes on them, and remembers which authors you've read so it can point out the ones you should recognize.
 

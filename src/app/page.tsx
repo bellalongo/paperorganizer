@@ -44,7 +44,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
             <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
             <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
           </span>
-          <span>~/astro-ph — paper-organizer</span>
+          <span>~/astro-ph — winnow</span>
           <span aria-hidden>✦ ✧</span>
         </div>
         <div className="relative flex flex-wrap items-center justify-between gap-4 px-7 py-6">
@@ -53,7 +53,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
           </div>
           <div className="relative">
             <h1 className="text-6xl">
-              <span className="text-accent">&gt;</span> Paper Organizer<span className="cursor text-accent">▌</span>
+              <span className="text-accent">&gt;</span> Winnow<span className="cursor text-accent">▌</span>
             </h1>
             <p className="mt-1 font-mono text-xs text-muted">today&apos;s astro-ph, ranked by what you care about</p>
           </div>

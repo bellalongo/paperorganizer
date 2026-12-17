@@ -6,7 +6,7 @@ import { AppearanceSync } from "../appearance";
 import { signOut } from "../login/actions";
 import { SettingsForm } from "./settings-form";
 
-export const metadata = { title: "Settings · Paper Organizer" };
+export const metadata = { title: "Settings · Winnow" };
 
 export default function SettingsPage() {
   return (
