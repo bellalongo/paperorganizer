@@ -74,6 +74,12 @@ export async function fetchArxivPapers({
   });
 }
 
+/** Specific papers by arXiv id (used to repair stored metadata). */
+export async function fetchArxivByIds(ids: string[]): Promise<ArxivPaper[]> {
+  if (ids.length === 0) return [];
+  return queryApi({ id_list: ids.join(","), start: "0", max_results: String(ids.length) });
+}
+
 /**
  * Today's listing, exactly as arXiv announced it (new submissions + cross-lists, no replacements).
  * Read straight from the RSS feed, which carries everything we need, so it's one fast request and
@@ -125,8 +131,19 @@ type RssItem = {
 };
 
 /** "A. Smith, B. Jones and C. Lee" → ["A. Smith", "B. Jones", "C. Lee"] */
-function splitAuthors(s: string) {
-  return s
+/**
+ * The RSS author line can carry affiliations in parentheses, e.g.
+ * "Jakob Ehring (Academia Sinica IoP, MPI Physik), Sajad Abbar (MPI Physik)". Drop those first so the
+ * commas inside them don't split one author into several.
+ */
+export function splitAuthors(s: string) {
+  let names = s;
+  for (let prev = ""; prev !== names; ) {
+    prev = names;
+    names = names.replace(/\s*\([^()]*\)/g, "");
+  }
+  return names
+    .replace(/[()]/g, "")
     .split(/,\s*(?:and\s+)?|\s+and\s+/)
     .map((a) => clean(a))
     .filter(Boolean);

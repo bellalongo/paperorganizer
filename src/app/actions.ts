@@ -7,13 +7,15 @@ import { isAstroCategory } from "@/lib/astro";
 import { getInterests } from "@/lib/feed";
 import { isRange, type Range } from "@/lib/ranges";
 import { requireUser } from "@/lib/session";
-import { syncFromArxiv } from "@/lib/sync";
+import { repairAuthorships, syncFromArxiv } from "@/lib/sync";
 
 export async function fetchPapers(range: Range) {
   const user = await requireUser();
   const { categories } = await getInterests(user.id);
   // Already-saved papers are skipped, so overlapping ranges are harmless.
   const result = await syncFromArxiv({ range: isRange(range) ? range : "today", subfields: categories });
+  // Fix papers saved with broken author lists by older versions (no-op once they're fixed).
+  await repairAuthorships().catch((e) => console.warn("Author repair skipped:", e instanceof Error ? e.message : e));
   revalidatePath("/", "layout");
   return result;
 }

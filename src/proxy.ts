@@ -14,5 +14,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Everything except the login page, auth API, sync API, and static assets.
-  matcher: ["/((?!login|api/auth|api/sync|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!login|api/auth|api/sync|_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };

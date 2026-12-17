@@ -1,7 +1,7 @@
 import "server-only";
 import { inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { fetchArxivPapers, fetchTodaysListing, type ArxivPaper } from "./arxiv";
+import { fetchArxivByIds, fetchArxivPapers, fetchTodaysListing, type ArxivPaper } from "./arxiv";
 import { ALL_ASTRO, isAstroCategory } from "./astro";
 import { RANGES, type Range } from "./ranges";
 
@@ -121,6 +121,11 @@ async function savePapers(fetched: ArxivPaper[]): Promise<number> {
       rows.forEach((r) => idByName.set(r.n, r.id));
     }
 
+    // A paper's author list is replaced, not added to, when it's saved again (e.g. fetched from the
+    // RSS listing and later from the API), so it never ends up with two copies.
+    for (const ids of chunks(list.map((p) => p.id), 500)) {
+      await tx.delete(schema.paperAuthors).where(inArray(schema.paperAuthors.paperId, ids));
+    }
     const links = list.flatMap((p) =>
       p.authors
         .map((a, position) => ({ paperId: p.id, authorId: idByName.get(normalizeName(a)), position }))
@@ -132,6 +137,32 @@ async function savePapers(fetched: ArxivPaper[]): Promise<number> {
 
     return list.filter((p) => !existing.has(p.id)).length;
   });
+}
+
+/**
+ * Papers saved before the author-splitting fix can have affiliation fragments as "authors" or two
+ * overlapping author lists. Re-download just those papers from the arXiv API to fix them.
+ * Returns how many were repaired. Cheap when there's nothing to do (one query).
+ */
+export async function repairAuthorships(): Promise<number> {
+  const rows = await db.all<{ paper_id: string }>(sql`
+    select distinct paper_id from (
+      select paper_id from paper_authors group by paper_id, position having count(*) > 1
+      union
+      select pa.paper_id from paper_authors pa join authors a on a.id = pa.author_id
+      where a.name like '%(%' or a.name like '%)%'
+    )`);
+  const ids = rows.map((r) => r.paper_id);
+  let repaired = 0;
+  for (const batch of chunks(ids, 100)) {
+    const fresh = await fetchArxivByIds(batch);
+    await savePapers(fresh);
+    repaired += fresh.length;
+  }
+  // Drop author names nobody links to any more (the old fragments).
+  await db.run(sql`delete from authors where id not in (select author_id from paper_authors)
+    and id not in (select author_id from user_authors)`);
+  return repaired;
 }
 
 function chunks<T>(arr: T[], size: number) {
