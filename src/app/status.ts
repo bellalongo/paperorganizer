@@ -1,12 +1,16 @@
 /**
  * Colours for reading status, used the same way everywhere: green = read, orange = to read.
- * They stay fixed across themes so a status always looks the same.
+ * They stay fixed across themes (one shade for light mode, a brighter one for dark) so a status
+ * always stands out.
  */
 export const STATUS = {
-  readOn: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300",
-  queuedOn: "bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300",
+  // Solid, saturated fills so they pop on any theme; a brighter, lighter shade in dark mode.
+  readOn:
+    "border border-emerald-700 bg-emerald-500 font-bold text-emerald-950 dark:border-emerald-500 dark:bg-emerald-300 dark:text-emerald-950",
+  queuedOn:
+    "border border-orange-700 bg-orange-500 font-bold text-orange-950 dark:border-orange-500 dark:bg-orange-300 dark:text-orange-950",
   queuedOff:
-    "border border-orange-300 text-orange-700 hover:bg-orange-50 dark:border-orange-800 dark:text-orange-300 dark:hover:bg-orange-950/40",
+    "border border-orange-500 text-orange-700 hover:bg-orange-100 dark:border-orange-300 dark:text-orange-200 dark:hover:bg-orange-300/15",
   off: "border border-line hover:bg-chip",
 } as const;
 

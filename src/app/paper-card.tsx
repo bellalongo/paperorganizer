@@ -149,7 +149,7 @@ function AuthorName({ author }: { author: FeedPaper["authors"][number] }) {
       ? "font-medium text-fg underline decoration-dotted underline-offset-2"
       : "";
   const title = author.flagged
-    ? "Flagged: someone you should recognize. Click for their author page."
+    ? "Saved author. Click for their author page."
     : author.readCount > 0
       ? `You've read ${author.readCount} paper${author.readCount > 1 ? "s" : ""} by them. Click for their author page.`
       : "Their papers, your notes on them, institution, and research areas";
@@ -173,7 +173,7 @@ function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
     `Relevance ${paper.relevance}/100 (${paper.score} pts)`,
     ...paper.reasons.map((r) => `+${r.points}  ${reasonText(r)}`),
     "",
-    "Keyword in title +3, in abstract +1, flagged author +5, author you've read +2.",
+    "Keyword in title +3, in abstract +1, saved author +5, author you've read +2.",
   ].join("\n");
 
   return (

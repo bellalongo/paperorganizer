@@ -133,9 +133,9 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
               className={`rounded-md px-3 py-1.5 text-sm font-medium ${
                 mine?.flagged ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200" : "border border-line hover:bg-chip"
               }`}
-              title="Flagged authors are highlighted everywhere and boost a paper's relevance"
+              title="Saved authors are starred everywhere, boost a paper's relevance, and are listed under Saved"
             >
-              {mine?.flagged ? "★ Flagged" : "☆ Flag as someone to recognize"}
+              {mine?.flagged ? "★ Saved" : "☆ Save author"}
             </button>
           </form>
         </div>

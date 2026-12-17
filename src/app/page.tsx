@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getFeed, getViewCounts, VIEWS, type View } from "@/lib/feed";
 import { addKeyword, removeInterest, toggleCategory } from "./actions";
@@ -25,8 +25,8 @@ const VIEW_HINTS: Record<View, string> = {
 const TOP_N = 5;
 /** To read is orange and Read is green everywhere, so the tab counts match the buttons. */
 const TAB_COUNT: Partial<Record<View, string>> = {
-  queue: "text-orange-600 dark:text-orange-300",
-  read: "text-emerald-600 dark:text-emerald-300",
+  queue: "font-bold text-orange-600 dark:text-orange-300",
+  read: "font-bold text-emerald-700 dark:text-emerald-300",
 };
 
 export default function Home({ searchParams }: PageProps<"/">) {
@@ -73,10 +73,19 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
 async function UserBar() {
   const user = await requireUser();
-  const settings = await getSettings(user.id);
+  const [settings, [{ saved }]] = await Promise.all([
+    getSettings(user.id),
+    db
+      .select({ saved: count() })
+      .from(schema.userAuthors)
+      .where(and(eq(schema.userAuthors.userId, user.id), eq(schema.userAuthors.flagged, true))),
+  ]);
   return (
     <div className="-mt-4 flex items-center justify-end gap-3 font-mono text-[11px] text-muted">
       <AppearanceSync settings={settings} />
+      <Link href="/authors" className="hover:text-fg hover:underline" title="Your saved authors">
+        ★ Saved <span className="text-amber-700 dark:text-amber-400">{saved}</span>
+      </Link>
       <Link href="/terms" className="hover:text-fg hover:underline">
         Search terms
       </Link>

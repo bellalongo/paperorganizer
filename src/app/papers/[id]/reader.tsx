@@ -257,8 +257,8 @@ function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
 function FlagButton({ author }: { author: AuthorConnection }) {
   return (
     <form action={toggleAuthorFlag.bind(null, author.id)}>
-      <button className="shrink-0 text-xs text-muted hover:text-amber-600" title="Flagged authors boost a paper's relevance">
-        {author.flagged ? "Unflag" : "Flag"}
+      <button className="shrink-0 text-xs text-muted hover:text-amber-600" title="Saved authors boost a paper's relevance and are listed under Saved">
+        {author.flagged ? "Unsave" : "Save"}
       </button>
     </form>
   );
