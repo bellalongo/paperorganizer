@@ -262,7 +262,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
         {isInbox && since && (
           <>
             {" "}
-            from {rangeText} (since {since.toLocaleDateString(undefined, { month: "short", day: "numeric" })}). Change it next to{" "}
+            from {rangeText} (since {since.toLocaleDateString(undefined, { month: "short", day: "numeric" })}). To change it, pick a range and click{" "}
             <b>Fetch papers</b>
           </>
         )}

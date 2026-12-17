@@ -42,7 +42,7 @@ Pick a range (Today, Last 3 days, Last week) and click **Fetch papers**. By defa
 
 ### Using it
 
-- **Inbox**: everything you haven't read or skipped from the day range picked next to **Fetch papers** (Today = the latest listing), with your **Top 5** first. Keywords are highlighted in your theme color; hover a figure for a large preview with its caption. Each paper has a **relevance score** (0–100; hover it for the breakdown: keyword in title +3, in abstract +1, saved author +5, author you've read +2).
+- **Inbox**: everything you haven't read or skipped from the day range you last fetched (Today = the latest listing; picking a range does nothing until you click **Fetch papers**), with your **Top 5** first. Keywords are highlighted in your theme color; hover a figure for a large preview with its caption. Each paper has a **relevance score** (0–100; hover it for the breakdown: keyword in title +3, in abstract +1, saved author +5, author you've read +2).
 - **To read**: your reading list. Click **+ To read** on any paper; marking it read takes it off the list.
 - **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move, drag its corner to resize), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
 - **Author pages**: click any author name. Shows their institution and research areas (from [OpenAlex](https://openalex.org), matched by name; only the name is sent), themes in their papers, your private note on them, your annotations on their papers, their first-author vs co-authored papers, and their latest arXiv papers.

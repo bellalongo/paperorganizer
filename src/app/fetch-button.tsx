@@ -8,29 +8,42 @@ import { Dropdown } from "./dropdown";
 
 const OPTIONS = (Object.keys(RANGES) as Range[]).map((value) => ({ value, label: RANGES[value].label }));
 
-/** The day range both picks what to fetch and filters the Inbox (it lives in the URL as ?range=). */
+/**
+ * Pick a day range, then "Fetch papers" pulls it from arXiv and switches the Inbox to it (?range= in the URL).
+ * Changing the dropdown alone does nothing until you click Fetch.
+ */
 export function FetchButton() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const urlRange = params.get("range");
-  const range: Range = isRange(urlRange) ? urlRange : "today";
+  const applied: Range = isRange(urlRange) ? urlRange : "today";
+  const [range, setRange] = useState<Range>(applied);
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
-  const setRange = (r: Range) => {
+  const showInInbox = (r: Range) => {
     const next = new URLSearchParams(params);
     if (r === "today") next.delete("range");
     else next.set("range", r);
     next.delete("show");
-    setMessage(null);
     router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
   };
 
   return (
     <div className="flex flex-col items-end gap-1 text-sm">
       <div className="flex items-center gap-2">
-        <Dropdown label="Time range" value={range} options={OPTIONS} onChange={setRange} disabled={pending} className="w-36" />
+        <Dropdown
+          label="Time range"
+          value={range}
+          options={OPTIONS}
+          onChange={(r) => {
+            setRange(r);
+            setMessage(null);
+          }}
+          disabled={pending}
+          className="w-36"
+        />
         <button
           disabled={pending}
           onClick={() =>
@@ -44,7 +57,8 @@ export function FetchButton() {
                       ? "Already up to date (fetched in the last few minutes)."
                       : `Fetched ${r.fetched} papers, ${r.added} new.`),
                 );
-                router.refresh();
+                if (range !== applied) showInInbox(range);
+                else router.refresh();
               } catch (e) {
                 setMessage(e instanceof Error ? e.message : "Fetch failed");
               }
