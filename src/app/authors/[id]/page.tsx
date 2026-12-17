@@ -190,7 +190,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
               <PaperLine paper={p} />
               {p.note && (
                 <p className="mt-2 line-clamp-4 whitespace-pre-wrap rounded-2xl bg-panel p-3 text-sm">
-                  <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-faint">Notes</span>
+                  <span className="mr-1 font-display text-[13px] font-medium text-faint">Notes</span>
                   {p.note}
                 </p>
               )}

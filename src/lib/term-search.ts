@@ -38,10 +38,14 @@ const digestList = (d: LocalDigest, kind: TermKind) =>
           ? d.methods.software
           : d.keywords;
 
-/** Every paper in the library that's about `term`, most relevant first, plus terms that tend to come with it. */
+/**
+ * Every paper in the library that's about `term`, most relevant first. `newest` is the most recent
+ * paper in the whole library, which the time filters count back from (so "last day" means the latest
+ * listing you fetched, even if you haven't fetched today).
+ */
 export async function searchTerm(userId: string, term: string, kind: TermKind = "term") {
   const needle = term.trim();
-  if (!needle) return { hits: [] as TermHit[], related: [] as { term: string; count: number }[] };
+  if (!needle) return { hits: [] as TermHit[], newest: null };
 
   const rows = await db
     .select({
@@ -114,7 +118,16 @@ export async function searchTerm(userId: string, term: string, kind: TermKind = 
     }
   }
 
-  // Key terms that show up alongside this one, for exploring.
+  const newest = rows.reduce<Date | null>((m, r) => (!m || r.publishedAt > m ? r.publishedAt : m), null);
+  return {
+    hits: hits.map((h) => ({ ...h, authors: authorMap.get(h.id) ?? [], authorCount: counts.get(h.id) ?? 0 })),
+    newest,
+  };
+}
+
+/** Key terms that show up alongside `term` in these papers, for exploring. */
+export function relatedTerms(hits: TermHit[], term: string) {
+  const lower = term.trim().toLowerCase();
   const together = new Map<string, number>();
   for (const h of hits) {
     for (const k of h.digest.keywords) {
@@ -122,14 +135,9 @@ export async function searchTerm(userId: string, term: string, kind: TermKind = 
       together.set(k, (together.get(k) ?? 0) + 1);
     }
   }
-  const related = [...together]
+  return [...together]
     .filter(([, n]) => n >= 2)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 14)
     .map(([term, count]) => ({ term, count }));
-
-  return {
-    hits: hits.map((h) => ({ ...h, authors: authorMap.get(h.id) ?? [], authorCount: counts.get(h.id) ?? 0 })),
-    related,
-  };
 }

@@ -89,7 +89,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
             <Link
               key={s}
               href={s === "recent" ? "/annotations" : `/annotations?sort=${s}`}
-              className={`rounded-full px-2.5 py-1 ${s === sort ? "bg-accent-solid text-on-accent" : "bg-chip text-fg-2 hover:bg-line"}`}
+              className={`rounded-full px-2.5 py-1 ${s === sort ? "btn-primary" : "bg-chip text-fg-2 hover:bg-line"}`}
             >
               {SORTS[s]}
             </Link>
@@ -121,7 +121,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
           const stickies = items.length - highlights.length;
           const comments = highlights.filter((i) => i.comment).length;
           return (
-            <li key={p.id} id={`paper-${p.id}`} className="scroll-mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm">
+            <li key={p.id} id={`paper-${p.id}`} className="scroll-mt-6 rounded-xl border border-line bg-surface p-5 bubble">
               <Link href={`/papers/${encodeURIComponent(p.id)}`} className="font-semibold leading-snug hover:underline">
                 <MathText text={p.title} />
               </Link>
@@ -133,7 +133,7 @@ async function AnnotatedPapers({ searchParams }: { searchParams: PageProps<"/ann
 
               {note && (
                 <div className="mt-3 whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
-                  <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-faint">Notes</span>
+                  <span className="mb-1 block font-display text-[13px] font-medium text-faint">Notes</span>
                   {note.body}
                 </div>
               )}

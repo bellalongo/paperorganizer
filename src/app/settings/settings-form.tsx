@@ -47,7 +47,7 @@ export function SettingsForm({ initial }: { initial: Appearance }) {
               key={m}
               onClick={() => update({ mode: m })}
               aria-pressed={settings.mode === m}
-              className={`rounded-full px-3 py-1.5 text-sm ${settings.mode === m ? "bg-accent-solid text-on-accent" : "text-fg-2 hover:bg-chip"}`}
+              className={`rounded-full px-3 py-1.5 text-sm ${settings.mode === m ? "btn-primary" : "text-fg-2 hover:bg-chip"}`}
             >
               {MODE_LABELS[m]}
             </button>

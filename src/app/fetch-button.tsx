@@ -43,7 +43,7 @@ export function FetchButton() {
               }
             })
           }
-          className="rounded-full bg-accent-solid px-4 py-1.5 font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
+          className="rounded-full btn-primary px-4 py-1.5 font-medium disabled:opacity-50"
         >
           {pending ? "Fetching…" : "Fetch papers"}
         </button>

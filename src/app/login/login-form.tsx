@@ -15,7 +15,7 @@ export function LoginForm() {
   const pending = signingIn || signingUp;
 
   return (
-    <div className="rounded-3xl border border-line bg-surface p-7 shadow-sm">
+    <div className="rounded-3xl border border-line bg-surface p-7 bubble">
       <form action={isSignUp ? signUpAction : signInAction} className="space-y-3" key={mode}>
         {isSignUp && <input name="name" placeholder="Name" autoComplete="name" className={input} />}
         <input name="email" type="email" required placeholder="Email" autoComplete="email" className={input} />
@@ -31,7 +31,7 @@ export function LoginForm() {
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <button
           disabled={pending}
-          className="w-full rounded-full bg-accent-solid py-2 text-sm font-medium text-on-accent hover:opacity-90 disabled:opacity-50"
+          className="w-full rounded-full btn-primary py-2 text-sm font-medium disabled:opacity-50"
         >
           {pending ? "One moment…" : isSignUp ? "Create account" : "Sign in"}
         </button>

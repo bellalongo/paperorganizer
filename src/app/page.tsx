@@ -36,10 +36,18 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <UserBar />
       </Suspense>
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Paper Organizer</h1>
-          <div className="mt-2 h-1.5 w-28 rounded-full" style={{ background: "var(--ramp)" }} aria-hidden />
-          <p className="mt-1 text-sm text-muted">Today&apos;s astro-ph, ranked by what you care about.</p>
+        <div className="flex items-center gap-3">
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white bubble"
+            style={{ background: "var(--ramp)" }}
+            aria-hidden
+          >
+            <SparkleIcon />
+          </span>
+          <div>
+            <h1 className="text-3xl">Paper Organizer</h1>
+            <p className="text-sm text-muted">Today&apos;s astro-ph, ranked by what you care about ✧</p>
+          </div>
         </div>
         <FetchButton />
       </header>
@@ -118,9 +126,9 @@ async function Interests() {
 
       <div className="mt-4 space-y-4 text-sm">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">
+          <p className="font-display text-sm font-medium text-muted">
             astro-ph subfields{" "}
-            <span className="font-normal normal-case tracking-normal text-faint">
+            <span className="font-sans text-xs font-normal text-faint">
               {selected.size === 0 ? "· none selected, so fetching all of astro-ph" : "· fetching only these"}
             </span>
           </p>
@@ -134,7 +142,7 @@ async function Interests() {
                       aria-pressed={on}
                       className={`rounded-full border px-3 py-0.5 ${
                         on
-                          ? "border-accent-solid bg-accent-solid text-on-accent"
+                          ? "btn-primary border-transparent"
                           : "border-line bg-surface text-fg-2 hover:border-faint"
                       }`}
                       title={c.code}
@@ -149,9 +157,9 @@ async function Interests() {
         </div>
 
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">
+          <p className="font-display text-sm font-medium text-muted">
             Keywords{" "}
-            <span className="font-normal normal-case tracking-normal text-faint">
+            <span className="font-sans text-xs font-normal text-faint">
               · papers mentioning these are ranked higher and highlighted
             </span>
           </p>
@@ -175,7 +183,7 @@ async function Interests() {
               placeholder="e.g. stellar flares, M dwarfs, JWST"
               className="flex-1 rounded-full border border-line bg-surface px-4 py-1.5"
             />
-            <button className="rounded-full bg-accent-solid px-4 py-1.5 font-medium text-on-accent hover:opacity-90">
+            <button className="rounded-full btn-primary px-4 py-1.5 font-medium">
               Add
             </button>
           </form>
@@ -264,7 +272,7 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-semibold">{title}</h2>
+        <h2 className="text-lg">{title}</h2>
         {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
       </div>
       <div className="space-y-3">{children}</div>
@@ -284,4 +292,14 @@ function EmptyState({ view, total }: { view: View; total: number }) {
           ? "No starred papers yet. Click ☆ on a paper to save it here."
           : "Nothing here yet.";
   return <p className="rounded-3xl border border-dashed border-line p-8 text-center text-sm text-muted">{message}</p>;
+}
+
+function SparkleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6 drop-shadow" fill="currentColor">
+      <path d="M12 2.5c.4 3.9 1.6 6.3 3.4 7.6 1.6 1.2 3.5 1.6 6.1 1.9-2.6.3-4.5.7-6.1 1.9-1.8 1.3-3 3.7-3.4 7.6-.4-3.9-1.6-6.3-3.4-7.6C7 12.7 5.1 12.3 2.5 12c2.6-.3 4.5-.7 6.1-1.9C10.4 8.8 11.6 6.4 12 2.5z" />
+      <circle cx="19" cy="5" r="1.4" />
+      <circle cx="5.5" cy="18.5" r="1" />
+    </svg>
+  );
 }

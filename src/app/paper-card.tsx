@@ -35,7 +35,7 @@ export function PaperCard({
 
   return (
     <article
-      className={`rounded-3xl border bg-surface p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_-12px_rgb(0_0_0/0.12)] transition hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(0_0_0/0.05),0_16px_32px_-12px_rgb(0_0_0/0.18)] ${
+      className={`rounded-3xl border bg-surface p-6 bubble bubble-hover transition hover:-translate-y-0.5 ${
         rank ? "border-accent-solid/40 ring-1 ring-accent-solid/15" : "border-line"
       } ${paper.status === "skipped" ? "opacity-50" : ""}`}
     >
@@ -44,7 +44,7 @@ export function PaperCard({
           <div className="space-y-2">
             {(paper.relevance > 0 || rank) && <RelevanceRow paper={paper} rank={rank} />}
 
-            <h3 className="text-[17px] font-semibold leading-snug">
+            <h3 className="text-[17px] font-bold leading-snug">
               <Link href={href} className="hover:underline" title="Open reader">
                 <MathText text={paper.title} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
               </Link>
@@ -178,7 +178,7 @@ function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-      {rank && <span className="rounded-full bg-accent-solid px-2 py-0.5 font-semibold text-on-accent">#{rank}</span>}
+      {rank && <span className="btn-primary rounded-full px-2 py-0.5 font-semibold">#{rank}</span>}
       <span className="flex items-center gap-1.5 rounded-full bg-chip py-0.5 pl-2 pr-2.5 ring-1 ring-line" title={breakdown}>
         <span className="font-semibold text-fg">Relevance {paper.relevance}</span>
         <span className="h-1.5 w-12 overflow-hidden rounded-full bg-line" aria-hidden>

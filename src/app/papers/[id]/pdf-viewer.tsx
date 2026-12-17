@@ -172,7 +172,7 @@ export default function PdfViewer(props: Props) {
               onClick={() => setPlacingSticky((p) => !p)}
               aria-pressed={placingSticky}
               className={`flex items-center gap-1.5 rounded-full px-2 py-1 font-medium ${
-                placingSticky ? "bg-accent-solid text-on-accent" : "hover:bg-chip"
+                placingSticky ? "btn-primary" : "hover:bg-chip"
               }`}
               title="Add a sticky note anywhere on the page"
             >

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getInterests } from "@/lib/feed";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
-import { searchTerm } from "@/lib/term-search";
+import { relatedTerms, searchTerm } from "@/lib/term-search";
 import { KIND_LABELS, TERM_KINDS, termHref, type TermKind } from "@/lib/terms";
 import { addKeyword } from "../actions";
 import { AppearanceSync } from "../appearance";
@@ -14,6 +14,14 @@ import { BADGE_TONES, type BadgeTone } from "../status";
 export const metadata = { title: "Papers by term · Paper Organizer" };
 
 const SHOW = 60;
+/** Time filters, counted back from the newest paper you've fetched. */
+const RANGES = [
+  { key: "all", label: "All time", days: null },
+  { key: "1", label: "Last day", days: 1 },
+  { key: "3", label: "Last 3 days", days: 3 },
+  { key: "7", label: "Last week", days: 7 },
+] as const;
+type RangeKey = (typeof RANGES)[number]["key"];
 
 export default function TermsPage(props: PageProps<"/terms">) {
   return (
@@ -34,12 +42,25 @@ async function Results({ searchParams }: PageProps<"/terms">) {
   const kind: TermKind = TERM_KINDS.includes(params.kind as TermKind) ? (params.kind as TermKind) : "term";
   const all = params.show === "all";
   const user = await requireUser();
-  const [settings, { hits, related }, { keywords }] = await Promise.all([
+  const rangeKey: RangeKey = RANGES.some((r) => r.key === params.since) ? (params.since as RangeKey) : "all";
+  const [settings, { hits: allHits, newest }, { keywords }] = await Promise.all([
     getSettings(user.id),
     searchTerm(user.id, q, kind),
     getInterests(user.id),
   ]);
+  const cutoff = (days: number | null) => (days && newest ? new Date(newest.getTime() - days * 86_400_000) : null);
+  const inRange = (days: number | null) => {
+    const c = cutoff(days);
+    return c ? allHits.filter((h) => h.publishedAt >= c) : allHits;
+  };
+  const range = RANGES.find((r) => r.key === rangeKey)!;
+  const hits = inRange(range.days);
+  const related = relatedTerms(hits, q);
   const isKeyword = keywords.some((k) => k.toLowerCase() === q.toLowerCase());
+  const linkTo = (extra: Record<string, string>) =>
+    `/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(rangeKey !== "all" && { since: rangeKey }), ...extra })}`;
+  const sinceText = (days: number | null) =>
+    cutoff(days)?.toLocaleDateString(undefined, { month: "short", day: "numeric" }) ?? "";
   const shown = all ? hits : hits.slice(0, SHOW);
   const read = hits.filter((h) => h.status === "read").length;
 
@@ -55,16 +76,18 @@ async function Results({ searchParams }: PageProps<"/terms">) {
             placeholder="Search a term in your library, e.g. tidal disruption"
             className="flex-1 rounded-full border border-line bg-bg px-4 py-1.5 text-sm"
           />
-          <button className="rounded-full bg-accent-solid px-4 py-1.5 text-sm font-medium text-on-accent hover:opacity-90">Search</button>
+          {rangeKey !== "all" && <input type="hidden" name="since" value={rangeKey} />}
+          <button className="rounded-full btn-primary px-4 py-1.5 text-sm font-medium">Search</button>
         </form>
 
         {q && (
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-accent">{KIND_LABELS[kind]}</p>
+              <p className="font-display text-[13px] font-medium text-accent">{KIND_LABELS[kind]}</p>
               <h1 className="text-3xl font-semibold tracking-tight">{q}</h1>
               <p className="mt-1 text-sm text-muted">
                 {hits.length} paper{hits.length === 1 ? "" : "s"} in your library
+                {range.days && ` since ${sinceText(range.days)}`}
                 {hits.length > 0 && ` · ${read} read by you`}
                 {kind !== "term" && " · detected from titles and abstracts"}
               </p>
@@ -84,6 +107,23 @@ async function Results({ searchParams }: PageProps<"/terms">) {
                 </form>
               ))}
           </div>
+        )}
+
+        {q && (
+          <nav className="flex w-fit flex-wrap gap-1 rounded-full bg-chip p-1 text-sm" aria-label="Time range">
+            {RANGES.map((r) => (
+              <Link
+                key={r.key}
+                href={`/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(r.key !== "all" && { since: r.key }) })}`}
+                title={r.days ? `Submitted since ${sinceText(r.days)} (counting back from your newest paper)` : "Everything in your library"}
+                className={`rounded-full px-4 py-1 transition ${
+                  r.key === rangeKey ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
+                }`}
+              >
+                {r.label} <span className="text-faint">{inRange(r.days).length}</span>
+              </Link>
+            ))}
+          </nav>
         )}
 
         {related.length > 0 && (
@@ -108,14 +148,16 @@ async function Results({ searchParams }: PageProps<"/terms">) {
         </p>
       ) : hits.length === 0 ? (
         <p className="rounded-3xl border border-dashed border-line p-8 text-center text-sm text-muted">
-          No papers in your library mention “{q}” yet. Fetch a wider date range to search more papers.
+          {range.days && allHits.length > 0
+            ? `No papers about “${q}” since ${sinceText(range.days)}. Try a longer range; there are ${allHits.length} in all.`
+            : `No papers in your library mention “${q}” yet. Fetch a wider date range to search more papers.`}
         </p>
       ) : (
         <ol className="space-y-3">
           {shown.map((h) => {
             const href = `/papers/${encodeURIComponent(h.id)}`;
             return (
-              <li key={h.id} className="rounded-3xl border border-line bg-surface p-5 shadow-sm">
+              <li key={h.id} className="rounded-3xl border border-line bg-surface p-5 bubble">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   {h.why.map((w) => (
                     <span key={w} className="rounded-full bg-yellow-100 px-2 py-0.5 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200">
@@ -169,7 +211,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
           {shown.length < hits.length && (
             <li>
               <Link
-                href={`/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), show: "all" })}`}
+                href={linkTo({ show: "all" })}
                 className="block rounded-3xl border border-dashed border-line p-4 text-center text-sm text-muted hover:text-fg"
               >
                 Show all {hits.length} papers
