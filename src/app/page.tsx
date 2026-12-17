@@ -89,7 +89,7 @@ async function UserBar() {
     <div className="-mt-4 flex items-center justify-end gap-3 font-mono text-[11px] text-muted">
       <AppearanceSync settings={settings} />
       <Link href="/authors" className="hover:text-fg hover:underline" title="Your saved authors">
-        ★ Saved <span className="text-amber-700 dark:text-amber-400">{saved}</span>
+        ★ Saved <span className="font-bold text-accent">{saved}</span>
       </Link>
       <Link href="/terms" className="hover:text-fg hover:underline">
         Search terms

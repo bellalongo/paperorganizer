@@ -108,6 +108,21 @@ drizzle/              generated SQL migrations
 - [x] Clickable key terms / methods → papers about them; LaTeX titles; Paranal themes
 - [ ] Render LaTeX in titles
 
+## Hosting it (Vercel + Turso, free)
+
+Locally the app keeps everything in `data/papers.db`. To put it online for other people:
+
+1. **Database:** create a free [Turso](https://turso.tech) database (region: AWS US East) and an access token for it.
+2. **App:** import this repo on [Vercel](https://vercel.com) and add these environment variables:
+   - `DATABASE_URL`: the Turso URL (`libsql://….turso.io`)
+   - `DATABASE_AUTH_TOKEN`: the Turso token
+   - `BETTER_AUTH_SECRET`: a new random value (`openssl rand -base64 32`)
+   - `BETTER_AUTH_URL`: the site's address, e.g. `https://winnow.vercel.app`
+   - `CRON_SECRET`: another random value; it protects `/api/sync`
+   - `ALLOWED_SIGNUPS` (optional): who may create an account, e.g. `ana@uni.edu, @astro.uni.edu`. Leave it out to let anyone sign up.
+   - `ANTHROPIC_API_KEY` (optional): AI summaries, billed to that key for every user. Without it everyone gets the free summaries.
+3. Deploy. The build applies database migrations (`vercel-build`), `vercel.json` runs the app in US East next to the database, and a daily job fetches new papers at 03:00 UTC. Every `git push` redeploys.
+
 ## Credits
 
 Key terms use the [Unified Astronomy Thesaurus](https://github.com/astrothesaurus/UAT) (concept names and alternate labels, in `src/lib/data/uat-terms.json`), licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Color themes are built from Grant Tremblay's [Paranal colormaps](https://github.com/granttremblay/Paranal_Colormaps).

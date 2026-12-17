@@ -22,6 +22,9 @@ const vt323 = VT323({
 
 const APPEARANCE_SCRIPT = `try{var a=JSON.parse(localStorage.getItem("appearance")||"{}"),d=document.documentElement;if(a.mode)d.dataset.mode=a.mode;if(${JSON.stringify(THEMES)}.indexOf(a.theme)>=0)d.dataset.theme=a.theme;if(a.palette)d.dataset.palette=a.palette}catch(e){}`;
 
+// Fetching papers or a paper's full text can take a while; allow up to 5 minutes (Vercel's free maximum).
+export const maxDuration = 300;
+
 export const metadata: Metadata = {
   title: "Winnow",
   description: "Daily arXiv papers, notes, and authors",
