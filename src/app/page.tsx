@@ -41,6 +41,10 @@ async function UserBar() {
   const user = await requireUser();
   return (
     <div className="-mt-4 flex items-center justify-end gap-3 text-xs text-zinc-500">
+      <Link href="/annotations" className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">
+        My annotations
+      </Link>
+      <span className="text-zinc-300 dark:text-zinc-700">|</span>
       <span>{user.name || user.email}</span>
       <form action={signOut}>
         <button className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">Sign out</button>

@@ -10,12 +10,13 @@ export type View = (typeof VIEWS)[number];
 export type FeedPaper = schema.Paper & {
   status: "new" | "read" | "skipped";
   starred: boolean;
+  annotationCount: number;
   authors: ScoredAuthor[];
   score: number;
   reasons: Reason[];
 };
 
-const { papers, userPapers, userAuthors, paperAuthors, authors, interests } = schema;
+const { papers, userPapers, userAuthors, paperAuthors, authors, interests, annotations } = schema;
 
 // A paper with no user_papers row counts as "new" and unstarred.
 const status = sql<"new" | "read" | "skipped">`coalesce(${userPapers.status}, 'new')`;
@@ -92,6 +93,16 @@ export async function getFeed(
     for (const c of counts) readCounts.set(c.authorId, c.n);
   }
 
+  const annotationCounts = new Map(
+    (
+      await db
+        .select({ paperId: annotations.paperId, n: count() })
+        .from(annotations)
+        .where(eq(annotations.userId, userId))
+        .groupBy(annotations.paperId)
+    ).map((r) => [r.paperId, r.n]),
+  );
+
   const byPaper = new Map<string, typeof authorRows>();
   for (const a of authorRows) byPaper.set(a.paperId, [...(byPaper.get(a.paperId) ?? []), a]);
 
@@ -104,7 +115,14 @@ export async function getFeed(
       // Don't count this paper itself toward "you've read this author".
       readCount: (readCounts.get(id) ?? 0) - (isRead ? 1 : 0),
     }));
-    return { ...paper, status, starred, authors: list, ...scorePaper(paper, list, keywords) };
+    return {
+      ...paper,
+      status,
+      starred,
+      annotationCount: annotationCounts.get(paper.id) ?? 0,
+      authors: list,
+      ...scorePaper(paper, list, keywords),
+    };
   });
 
   feed.sort((a, b) => b.score - a.score || b.publishedAt.getTime() - a.publishedAt.getTime());

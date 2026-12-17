@@ -124,6 +124,32 @@ export const notes = sqliteTable(
   (t) => [index("notes_user_paper_idx").on(t.userId, t.paperId)],
 );
 
+/** A rectangle on a PDF page, as fractions (0–1) of the page size so it survives zooming. */
+export type AnnotationRect = { page: number; x: number; y: number; w: number; h: number };
+export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink"] as const;
+export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+
+/** A highlight on a paper's PDF, optionally with your comment. */
+export const annotations = sqliteTable(
+  "annotations",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    paperId: text("paper_id")
+      .notNull()
+      .references(() => papers.id, { onDelete: "cascade" }),
+    /** First page the highlight is on (1-based), for sorting and jumping. */
+    page: integer("page").notNull(),
+    rects: text("rects", { mode: "json" }).$type<AnnotationRect[]>().notNull(),
+    /** The highlighted text. */
+    quote: text("quote").notNull(),
+    comment: text("comment"),
+    color: text("color", { enum: HIGHLIGHT_COLORS }).notNull().default("yellow"),
+    ...timestamps,
+  },
+  (t) => [index("annotations_user_paper_idx").on(t.userId, t.paperId)],
+);
+
 /** What you care about: astro-ph subfields to pull from, and keywords to rank by. */
 export const interests = sqliteTable(
   "interests",
@@ -141,4 +167,5 @@ export type Paper = typeof papers.$inferSelect;
 export type UserPaper = typeof userPapers.$inferSelect;
 export type Author = typeof authors.$inferSelect;
 export type Note = typeof notes.$inferSelect;
+export type Annotation = typeof annotations.$inferSelect;
 export type Interest = typeof interests.$inferSelect;

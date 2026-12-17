@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { FeedPaper } from "@/lib/feed";
 import type { Reason } from "@/lib/relevance";
 import { setPaperStatus, toggleAuthorFlag, toggleStar } from "./actions";
@@ -21,9 +22,9 @@ export function PaperCard({ paper, keywords }: { paper: FeedPaper; keywords: str
           {paper.reasons.length > 0 && <Reasons reasons={paper.reasons} score={paper.score} />}
 
           <h3 className="text-[17px] font-semibold leading-snug">
-            <a href={paper.absUrl} target="_blank" rel="noreferrer" className="hover:underline">
+            <Link href={`/papers/${encodeURIComponent(paper.id)}`} className="hover:underline" title="Open reader">
               <Highlight text={paper.title} keywords={keywords} />
-            </a>
+            </Link>
           </h3>
 
           <div className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -72,10 +73,16 @@ export function PaperCard({ paper, keywords }: { paper: FeedPaper; keywords: str
               </span>
             ))}
             <span>{paper.publishedAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-            {paper.pdfUrl && (
-              <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="font-medium text-blue-600 hover:underline dark:text-blue-400">
-                PDF
-              </a>
+            <Link href={`/papers/${encodeURIComponent(paper.id)}`} className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+              Read &amp; annotate
+            </Link>
+            <a href={paper.absUrl} target="_blank" rel="noreferrer" className="hover:underline">
+              arXiv ↗
+            </a>
+            {paper.annotationCount > 0 && (
+              <Link href={`/papers/${encodeURIComponent(paper.id)}`} className="rounded bg-yellow-100 px-1.5 py-0.5 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200">
+                🖍 {paper.annotationCount}
+              </Link>
             )}
           </div>
         </div>

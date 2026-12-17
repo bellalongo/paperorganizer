@@ -14,7 +14,7 @@ export async function fetchPapers(range: Range) {
   const { categories } = await getInterests(user.id);
   // Already-saved papers are skipped, so overlapping ranges are harmless.
   const result = await syncFromArxiv({ range: isRange(range) ? range : "today", subfields: categories });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return result;
 }
 
@@ -23,7 +23,7 @@ export async function addKeyword(formData: FormData) {
   const value = String(formData.get("value") ?? "").trim();
   if (!value) return;
   await db.insert(schema.interests).values({ userId: user.id, kind: "keyword", value }).onConflictDoNothing();
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 /** Turn an astro-ph subcategory on or off. None selected means all of astro-ph. */
@@ -37,13 +37,13 @@ export async function toggleCategory(code: string) {
   );
   const deleted = await db.delete(schema.interests).where(match).returning({ id: schema.interests.id });
   if (deleted.length === 0) await db.insert(schema.interests).values({ userId: user.id, kind: "category", value: code });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 export async function removeInterest(id: number) {
   const user = await requireUser();
   await db.delete(schema.interests).where(and(eq(schema.interests.id, id), eq(schema.interests.userId, user.id)));
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 export async function setPaperStatus(paperId: string, status: "new" | "read" | "skipped") {
@@ -56,7 +56,7 @@ export async function setPaperStatus(paperId: string, status: "new" | "read" | "
       target: [schema.userPapers.userId, schema.userPapers.paperId],
       set: { status, readAt, updatedAt: new Date() },
     });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 export async function toggleStar(paperId: string) {
@@ -68,7 +68,7 @@ export async function toggleStar(paperId: string) {
       target: [schema.userPapers.userId, schema.userPapers.paperId],
       set: { starred: not(schema.userPapers.starred), updatedAt: new Date() },
     });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }
 
 export async function toggleAuthorFlag(authorId: number) {
@@ -80,5 +80,5 @@ export async function toggleAuthorFlag(authorId: number) {
       target: [schema.userAuthors.userId, schema.userAuthors.authorId],
       set: { flagged: not(schema.userAuthors.flagged), updatedAt: new Date() },
     });
-  revalidatePath("/");
+  revalidatePath("/", "layout");
 }

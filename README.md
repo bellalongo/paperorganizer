@@ -52,6 +52,9 @@ src/
   lib/feed.ts         loads papers + authors, ranks them
   app/page.tsx        home: interests, tabs, ranked feed
   app/paper-card.tsx  one paper: highlights, authors, actions
+  app/papers/[id]/    PDF reader (react-pdf), highlights + comments + notes
+  app/annotations/    everything you've annotated
+  app/api/papers/[id]/pdf  serves PDFs, cached in data/pdfs/
   app/actions.ts      server actions
   app/api/sync/       POST endpoint to trigger a sync
 drizzle/              generated SQL migrations
@@ -61,5 +64,6 @@ drizzle/              generated SQL migrations
 
 - [x] Curated feed: ranked by keywords, flagged authors, authors you've read
 - [x] Mark read / skip / star; click an author to flag them
-- [ ] Paper detail page with notes editor
+- [x] PDF reader: highlight, comment, and take notes, saved to your account
+- [x] My annotations page
 - [ ] Author pages: papers you've read by them
