@@ -41,7 +41,10 @@ src/
   db/index.ts         database client
   lib/arxiv.ts        arXiv API client
   lib/sync.ts         fetch → upsert papers + authors
-  app/page.tsx        home: interests + paper list
+  lib/relevance.ts    scoring rules (weights live here)
+  lib/feed.ts         loads papers + authors, ranks them
+  app/page.tsx        home: interests, tabs, ranked feed
+  app/paper-card.tsx  one paper: highlights, authors, actions
   app/actions.ts      server actions
   app/api/sync/       POST endpoint to trigger a sync
 drizzle/              generated SQL migrations
@@ -49,7 +52,7 @@ drizzle/              generated SQL migrations
 
 ## Roadmap
 
+- [x] Curated feed: ranked by keywords, flagged authors, authors you've read
+- [x] Mark read / skip / star; click an author to flag them
 - [ ] Paper detail page with notes editor
-- [ ] Mark read / skip / star
-- [ ] Relevance ranking by keywords
-- [ ] Author pages: papers you've read by them, flag "should recognize"
+- [ ] Author pages: papers you've read by them
