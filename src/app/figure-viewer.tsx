@@ -10,8 +10,8 @@ const MAX = 8;
 const clamp = (s: number) => Math.min(MAX, Math.max(MIN, s));
 
 /**
- * Full-screen figure viewer with zoom: click to zoom in 2× where you click (⌥/Shift-click zooms out),
- * scroll to zoom at the cursor, drag to pan, buttons for −/+/fit. Esc or the backdrop closes it.
+ * Full-screen figure viewer. Click to zoom in 2× where you click, click again to zoom back out;
+ * scroll to zoom in or out finely at the cursor; drag to move. Esc or the backdrop closes it.
  */
 export function FigureViewer({
   figure,
@@ -45,14 +45,9 @@ export function FigureViewer({
     [scale],
   );
 
-  // Esc closes; +/-/0 zoom. Lock page scrolling while open.
+  // Esc closes. Lock page scrolling while open.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "+" || e.key === "=") zoomAt(scale * 1.25);
-      else if (e.key === "-") zoomAt(scale / 1.25);
-      else if (e.key === "0") reset();
-    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -60,7 +55,7 @@ export function FigureViewer({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [onClose, scale, zoomAt]);
+  }, [onClose]);
 
   // Wheel zoom needs a non-passive listener to stop the page from scrolling.
   useEffect(() => {
@@ -83,15 +78,6 @@ export function FigureViewer({
             ✦ {figure.label} · {role}
           </span>
           <span className="flex items-center gap-1">
-            <ToolButton onClick={() => zoomAt(scale / 1.25)} label="Zoom out (−)">
-              −
-            </ToolButton>
-            <button onClick={reset} className="w-14 rounded px-1 py-0.5 text-center tabular-nums hover:bg-black/10" title="Fit (0)">
-              {Math.round(scale * 100)}%
-            </button>
-            <ToolButton onClick={() => zoomAt(scale * 1.25)} label="Zoom in (+)">
-              +
-            </ToolButton>
             <a href={figure.imageUrl} target="_blank" rel="noreferrer" className="ml-2 rounded px-1.5 py-0.5 hover:bg-black/10" title="Open the original image">
               original ↗
             </a>
@@ -103,7 +89,7 @@ export function FigureViewer({
 
         <div
           ref={stage}
-          className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden bg-white ${dragging ? "cursor-grabbing" : scale >= MAX ? "cursor-zoom-out" : "cursor-zoom-in"}`}
+          className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden bg-white ${dragging ? "cursor-grabbing" : scale > 1.001 ? "cursor-zoom-out" : "cursor-zoom-in"}`}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
             drag.current = { x: e.clientX, y: e.clientY, px: pos.x, py: pos.y, moved: false };
@@ -124,13 +110,10 @@ export function FigureViewer({
             drag.current = null;
             setDragging(false);
             if (!d || d.moved) return;
-            // A click: zoom in 2× at that spot (Alt/Shift-click zooms out; at max zoom, back to fit).
+            // A click: zoom in 2× at that spot, or back out to fit if already zoomed in.
+            if (scale > 1.001) return reset();
             const r = e.currentTarget.getBoundingClientRect();
-            const cx = e.clientX - r.left - r.width / 2;
-            const cy = e.clientY - r.top - r.height / 2;
-            if (e.altKey || e.shiftKey) zoomAt(scale / 2, cx, cy);
-            else if (scale >= MAX) reset();
-            else zoomAt(scale * 2, cx, cy);
+            zoomAt(2, e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
           }}
           onPointerCancel={() => {
             drag.current = null;
@@ -145,9 +128,6 @@ export function FigureViewer({
             className="absolute inset-0 m-auto h-full w-full object-contain p-6"
             style={{ transform: `translate(${pos.x}px, ${pos.y}px) scale(${scale})`, transition: dragging ? "none" : "transform 120ms ease-out" }}
           />
-          <p className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-black/55 px-2 py-0.5 font-mono text-[10px] text-white/90">
-            click to zoom in · ⌥-click to zoom out · drag to move · scroll to zoom
-          </p>
         </div>
 
         {caption && (
