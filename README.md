@@ -13,24 +13,40 @@ A local app that pulls each day's astro-ph papers from arXiv, ranks them by rele
 
 ```bash
 npm install
-cp .env.example .env.local   # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+cp .env.example .env.local   # then fill in BETTER_AUTH_SECRET: openssl rand -base64 32
+                             # (an empty secret makes logins use a public default)
 npm run dev                  # http://localhost:3000
 ```
 
-### AI summaries (optional)
+### Paper digests: free by default, Claude optional
 
-Recommended papers get a 5-sentence summary, keywords, and methods (approach, ML, datasets/instruments) from Claude (`claude-opus-5-5`). The server needs Claude API credentials, either:
+Every card shows **key terms**, **methods / ML / data**, the paper's **first, most-referenced, and last figures**, and **key points**. All of it works out of the box with no AI and no cost:
+
+- Key terms: phrases common in this paper but rare across all stored astro-ph papers (TF-IDF)
+- Methods / ML / data: matched against curated lists of techniques, ML methods, and surveys/telescopes/instruments (`src/lib/local-digest.ts`; add your own)
+- Key points: the abstract's most informative sentences
+- Figures: from arXiv's HTML version of the paper
+
+**Optional upgrade:** with Claude API credentials, each paper instead gets a 5-sentence summary of the *full text* plus Claude's keywords and methods (`claude-opus-5-5`). Either:
 
 ```bash
 ant auth login                 # browser sign-in to the Claude Console (brew install anthropics/tap/ant)
 # or put ANTHROPIC_API_KEY=... in .env.local
 ```
 
-Then restart `npm run dev`. Without credentials everything else works; cards show figures and a note instead of the summary. Each paper is summarized once (about $0.06 to $0.12 with the full text) and cached for every account. Figures come from arXiv's HTML version and need no credentials.
+Then restart `npm run dev`. Each paper is summarized once (about $0.06 to $0.12 with the full text) and cached for every account.
 
 The database (`data/papers.db`) is created and migrated automatically on start. Create an account on the login page; every account has its own reading status, stars, flagged authors, keywords, and notes, while papers themselves are shared.
 
-Click **Fetch today's papers**. By default it pulls all of astro-ph; under **Your interests** you can narrow to specific subfields (SR, EP, GA, CO, HE, IM) and add keywords to rank by.
+Pick a range (Today, Last 3 days, Last week) and click **Fetch papers**. By default it pulls all of astro-ph; under **Your interests** you can narrow to specific subfields (SR, EP, GA, CO, HE, IM) and add keywords to rank by. arXiv announces new papers at 20:00 US Eastern, Sunday to Thursday, so "Today" is empty until then.
+
+### Using it
+
+- **Inbox**: everything you haven't read or skipped, with your **Top 5** first. Each paper has a **relevance score** (0–100; hover it for the breakdown: keyword in title +3, in abstract +1, flagged author +5, author you've read +2).
+- **To read**: your reading list. Click **+ To read** on any paper; marking it read takes it off the list.
+- **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
+- **My annotations**: everything you've marked, grouped by paper, sortable.
+- **Settings**: light/dark/system mode, color theme, and highlight palette (including a colorblind-safe one).
 
 ## Scripts
 
@@ -79,6 +95,9 @@ drizzle/              generated SQL migrations
 - [x] Mark read / skip / star; click an author to flag them
 - [x] PDF reader: highlight, comment, and take notes, saved to your account
 - [x] My annotations page
-- [x] Figures (first / most cited / last) and AI summary, keywords, methods on recommended papers
-- [ ] Author pages: papers you've read by them
+- [x] Figures (first / most cited / last), key terms, methods; free digest or Claude summary
+- [x] Inbox + To read list, Top 5, relevance score
+- [x] Sticky notes, comment markers in the margin, highlight palettes
+- [x] Authors tab in the reader; settings with light/dark mode and themes
+- [ ] Full author pages
 - [ ] Render LaTeX in titles

@@ -158,10 +158,19 @@ export const notes = sqliteTable(
 
 /** A rectangle on a PDF page, as fractions (0–1) of the page size so it survives zooming. */
 export type AnnotationRect = { page: number; x: number; y: number; w: number; h: number };
+/**
+ * Four color *slots*. What each slot looks like comes from your palette (see lib/palettes.ts),
+ * so switching palettes recolors everything you've already marked.
+ */
 export const HIGHLIGHT_COLORS = ["yellow", "green", "blue", "pink"] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
+export const ANNOTATION_KINDS = ["highlight", "sticky"] as const;
+export type AnnotationKind = (typeof ANNOTATION_KINDS)[number];
 
-/** A highlight on a paper's PDF, optionally with your comment. */
+/**
+ * A highlight on a paper's PDF (optionally with your comment), or a sticky note pinned to a spot
+ * on a page (kind = "sticky": one zero-size rect for its position, empty quote, text in comment).
+ */
 export const annotations = sqliteTable(
   "annotations",
   {
@@ -177,6 +186,7 @@ export const annotations = sqliteTable(
     quote: text("quote").notNull(),
     comment: text("comment"),
     color: text("color", { enum: HIGHLIGHT_COLORS }).notNull().default("yellow"),
+    kind: text("kind", { enum: ANNOTATION_KINDS }).notNull().default("highlight"),
     ...timestamps,
   },
   (t) => [index("annotations_user_paper_idx").on(t.userId, t.paperId)],
@@ -202,3 +212,23 @@ export type Note = typeof notes.$inferSelect;
 export type Annotation = typeof annotations.$inferSelect;
 export type PaperInsights = typeof paperInsights.$inferSelect;
 export type Interest = typeof interests.$inferSelect;
+
+export const APPEARANCE_MODES = ["system", "light", "dark"] as const;
+export const THEMES = ["nebula", "ocean", "aurora", "sunset", "graphite"] as const;
+export const PALETTES = ["classic", "pastel", "vivid", "earth", "colorblind"] as const;
+export type AppearanceMode = (typeof APPEARANCE_MODES)[number];
+export type Theme = (typeof THEMES)[number];
+export type Palette = (typeof PALETTES)[number];
+
+/** Account settings: appearance and highlight palette. No row = defaults. */
+export const userSettings = sqliteTable("user_settings", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  mode: text("mode", { enum: APPEARANCE_MODES }).notNull().default("system"),
+  theme: text("theme", { enum: THEMES }).notNull().default("nebula"),
+  palette: text("palette", { enum: PALETTES }).notNull().default("classic"),
+  ...timestamps,
+});
+
+export type UserSettings = typeof userSettings.$inferSelect;

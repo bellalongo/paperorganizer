@@ -1,16 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
-import { setPaperStatus, toggleStar } from "../../actions";
-import { Reader } from "./reader";
+import { getSettings } from "@/lib/settings";
+import { setPaperStatus, toggleQueue, toggleStar } from "../../actions";
+import { AppearanceSync } from "../../appearance";
+import { Reader, type AuthorConnection } from "./reader";
 
 export default function PaperPage(props: PageProps<"/papers/[id]">) {
   return (
     <main className="flex h-screen flex-col">
-      <Suspense fallback={<p className="p-8 text-sm text-zinc-500">Loading paper…</p>}>
+      <Suspense fallback={<p className="p-8 text-sm text-muted">Loading paper…</p>}>
         <PaperReader {...props} />
       </Suspense>
     </main>
@@ -26,11 +28,16 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
   if (!paper) notFound();
 
   const mine = and(eq(schema.annotations.userId, user.id), eq(schema.annotations.paperId, id));
-  const [authorRows, annotationRows, [note], [state]] = await Promise.all([
+  const [authorRows, annotationRows, [note], [state], settings] = await Promise.all([
     db
-      .select({ name: schema.authors.name })
+      .select({
+        id: schema.authors.id,
+        name: schema.authors.name,
+        flagged: sql<boolean>`coalesce(${schema.userAuthors.flagged}, 0)`.mapWith(Boolean),
+      })
       .from(schema.paperAuthors)
       .innerJoin(schema.authors, eq(schema.authors.id, schema.paperAuthors.authorId))
+      .leftJoin(schema.userAuthors, and(eq(schema.userAuthors.authorId, schema.authors.id), eq(schema.userAuthors.userId, user.id)))
       .where(eq(schema.paperAuthors.paperId, id))
       .orderBy(asc(schema.paperAuthors.position)),
     db.select().from(schema.annotations).where(mine),
@@ -43,32 +50,45 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
       .select()
       .from(schema.userPapers)
       .where(and(eq(schema.userPapers.userId, user.id), eq(schema.userPapers.paperId, id))),
+    getSettings(user.id),
   ]);
+  const authors = await authorConnections(user.id, id, authorRows);
 
   const isRead = state?.status === "read";
   const authorNames = authorRows.map((r) => r.name);
+  const queued = state?.queuedAt != null;
 
   return (
     <>
-      <header className="flex items-start gap-4 border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
-        <Link href="/" className="mt-0.5 text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">
+      <AppearanceSync settings={settings} />
+      <header className="flex items-start gap-4 border-b border-line bg-surface px-5 py-3">
+        <Link href="/" className="mt-0.5 text-sm text-muted hover:text-fg">
           ← Feed
         </Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-semibold" title={paper.title}>
             {paper.title}
           </h1>
-          <p className="truncate text-xs text-zinc-500">
+          <p className="truncate text-xs text-muted">
             {authorNames.slice(0, 6).join(", ")}
             {authorNames.length > 6 && ` +${authorNames.length - 6} more`} · {paper.id} · {paper.primaryCategory}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs">
-          <a href={paper.absUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline dark:text-blue-400">
+          <a href={paper.absUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
             arXiv
           </a>
+          <form action={toggleQueue.bind(null, paper.id)}>
+            <button
+              className={`rounded-md px-2.5 py-1 font-medium ${
+                queued ? "bg-accent-soft text-accent ring-1 ring-accent-solid/30" : "bg-accent-solid text-on-accent hover:opacity-90"
+              }`}
+            >
+              {queued ? "✓ To read" : "+ To read"}
+            </button>
+          </form>
           <form action={toggleStar.bind(null, paper.id)}>
-            <button className={`text-lg leading-none ${state?.starred ? "text-amber-500" : "text-zinc-300 hover:text-amber-400 dark:text-zinc-600"}`} aria-label={state?.starred ? "Unstar" : "Star"}>
+            <button className={`text-lg leading-none ${state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`} aria-label={state?.starred ? "Unstar" : "Star"}>
               {state?.starred ? "★" : "☆"}
             </button>
           </form>
@@ -77,7 +97,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
               className={`rounded-md px-2.5 py-1 font-medium ${
                 isRead
                   ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
-                  : "border border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  : "border border-line hover:bg-chip"
               }`}
             >
               {isRead ? "✓ Read" : "Mark read"}
@@ -92,7 +112,57 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
         initialAnnotations={annotationRows}
         initialNote={note?.body ?? ""}
         initialActiveId={Number.isInteger(a) && annotationRows.some((r) => r.id === a) ? a : null}
+        palette={settings.palette}
+        authors={authors}
       />
     </>
   );
+}
+
+/** For each author: their other papers that you've read, starred, queued, annotated, or noted. */
+async function authorConnections(
+  userId: string,
+  paperId: string,
+  authorRows: { id: number; name: string; flagged: boolean }[],
+): Promise<AuthorConnection[]> {
+  if (authorRows.length === 0) return [];
+  const { paperAuthors, papers, userPapers, annotations, notes } = schema;
+  const annotationCount = sql<number>`(select count(*) from ${annotations} where ${annotations.userId} = ${userId} and ${annotations.paperId} = ${papers.id})`;
+  const hasNote = sql<number>`exists(select 1 from ${notes} where ${notes.userId} = ${userId} and ${notes.paperId} = ${papers.id} and trim(${notes.body}) != '')`;
+  const rows = await db
+    .select({
+      authorId: paperAuthors.authorId,
+      id: papers.id,
+      title: papers.title,
+      publishedAt: papers.publishedAt,
+      status: userPapers.status,
+      starred: userPapers.starred,
+      queuedAt: userPapers.queuedAt,
+      annotations: annotationCount,
+      hasNote,
+    })
+    .from(paperAuthors)
+    .innerJoin(papers, eq(papers.id, paperAuthors.paperId))
+    .leftJoin(userPapers, and(eq(userPapers.paperId, papers.id), eq(userPapers.userId, userId)))
+    .where(and(inArray(paperAuthors.authorId, authorRows.map((a) => a.id)), ne(papers.id, paperId)));
+
+  const byAuthor = new Map<number, AuthorConnection["papers"]>();
+  for (const r of rows) {
+    const p = {
+      id: r.id,
+      title: r.title,
+      publishedAt: r.publishedAt,
+      read: r.status === "read",
+      starred: !!r.starred,
+      queued: r.queuedAt != null,
+      annotations: Number(r.annotations),
+      hasNote: !!r.hasNote,
+    };
+    if (!(p.read || p.starred || p.queued || p.annotations || p.hasNote)) continue;
+    byAuthor.set(r.authorId, [...(byAuthor.get(r.authorId) ?? []), p]);
+  }
+  return authorRows.map((a) => ({
+    ...a,
+    papers: (byAuthor.get(a.id) ?? []).sort((x, y) => y.publishedAt.getTime() - x.publishedAt.getTime()),
+  }));
 }

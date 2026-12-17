@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "@/db";
-import { HIGHLIGHT_COLORS, type AnnotationRect, type HighlightColor } from "@/db/schema";
+import { ANNOTATION_KINDS, HIGHLIGHT_COLORS, type AnnotationKind, type AnnotationRect, type HighlightColor } from "@/db/schema";
 import { requireUser } from "@/lib/session";
 
 const isColor = (c: unknown): c is HighlightColor => HIGHLIGHT_COLORS.includes(c as HighlightColor);
@@ -23,6 +23,7 @@ export async function createAnnotation(input: {
   quote: string;
   color: HighlightColor;
   comment?: string;
+  kind?: AnnotationKind;
 }) {
   const user = await requireUser();
   const rects = cleanRects(input.rects);
@@ -36,17 +37,25 @@ export async function createAnnotation(input: {
       quote: String(input.quote ?? "").slice(0, 10_000),
       color: isColor(input.color) ? input.color : "yellow",
       comment: input.comment ? String(input.comment).slice(0, 20_000) : null,
+      kind: ANNOTATION_KINDS.includes(input.kind as AnnotationKind) ? input.kind : "highlight",
     })
     .returning();
   revalidatePath("/annotations");
   return row;
 }
 
-export async function updateAnnotation(id: number, patch: { comment?: string | null; color?: HighlightColor }) {
+export type AnnotationPatch = { comment?: string | null; color?: HighlightColor; rects?: AnnotationRect[] };
+
+export async function updateAnnotation(id: number, patch: AnnotationPatch) {
   const user = await requireUser();
   const set: Partial<typeof schema.annotations.$inferInsert> = { updatedAt: new Date() };
   if (patch.comment !== undefined) set.comment = patch.comment ? String(patch.comment).slice(0, 20_000) : null;
   if (patch.color !== undefined && isColor(patch.color)) set.color = patch.color;
+  // Moving a sticky note.
+  if (patch.rects !== undefined) {
+    set.rects = cleanRects(patch.rects);
+    set.page = Math.min(...set.rects.map((r) => r.page));
+  }
   const [row] = await db
     .update(schema.annotations)
     .set(set)

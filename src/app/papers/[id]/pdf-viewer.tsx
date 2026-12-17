@@ -4,13 +4,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import "react-pdf/dist/Page/AnnotationLayer.css";
-import type { AnnotationRect, HighlightColor } from "@/db/schema";
-import { HIGHLIGHT_STYLES } from "./highlight-colors";
+import { HIGHLIGHT_COLORS, PALETTES, type AnnotationKind, type AnnotationRect, type HighlightColor, type Palette } from "@/db/schema";
+import { hl, PALETTE_DEFS } from "@/lib/palettes";
+import { CommentIcon, StickyIcon } from "../../icons";
+import type { AnnotationPatch } from "./actions";
 
 // Must be set in the same module that renders <Document>/<Page> (see react-pdf docs).
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
 
-export type ViewerAnnotation = { id: number; rects: AnnotationRect[]; color: HighlightColor; comment: string | null };
+export type ViewerAnnotation = {
+  id: number;
+  kind: AnnotationKind;
+  rects: AnnotationRect[];
+  color: HighlightColor;
+  comment: string | null;
+};
 
 export type NewSelection = { rects: AnnotationRect[]; quote: string };
 
@@ -20,21 +28,30 @@ type Props = {
   activeId: number | null;
   /** Bumped to scroll to the active annotation even if it's already active. */
   jumpKey: number;
+  palette: Palette;
+  onPaletteChange: (p: Palette) => void;
   onCreate: (sel: NewSelection, color: HighlightColor, withComment: boolean) => void;
+  onCreateSticky: (at: AnnotationRect, color: HighlightColor) => void;
+  onPatch: (id: number, changes: AnnotationPatch) => void;
+  onDelete: (id: number) => void;
   onActivate: (id: number | null) => void;
 };
 
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 2.5;
 
-export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreate, onActivate }: Props) {
+export default function PdfViewer(props: Props) {
+  const { url, annotations, activeId, jumpKey, palette, onCreate, onCreateSticky, onActivate } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const [numPages, setNumPages] = useState(0);
   const [containerWidth, setContainerWidth] = useState(800);
   const [scale, setScale] = useState(1);
   const [pending, setPending] = useState<(NewSelection & { top: number; left: number }) | null>(null);
+  const [placingSticky, setPlacingSticky] = useState(false);
+  const [stickyColor, setStickyColor] = useState<HighlightColor>("yellow");
+  const slots = PALETTE_DEFS[palette].slots;
 
-  // Fit pages to the pane width.
+  // Fit pages to the pane width (leaving a margin on the right for comment markers).
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -42,7 +59,8 @@ export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreat
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const pageWidth = Math.max(300, (containerWidth - 48) * scale);
+  // contentRect excludes the scroller's padding, so this is the room between the margins.
+  const pageWidth = Math.max(300, (containerWidth - 8) * scale);
 
   // Scroll to the active annotation when asked (from the sidebar or a ?a= link).
   useEffect(() => {
@@ -51,18 +69,31 @@ export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreat
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [activeId, jumpKey, numPages]);
 
+  // Esc cancels sticky placement.
+  useEffect(() => {
+    if (!placingSticky) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPlacingSticky(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [placingSticky]);
+
   const handleMouseUp = useCallback(() => {
+    if (placingSticky) return;
     const scroller = scrollRef.current;
     const sel = window.getSelection();
     if (!scroller || !sel || sel.isCollapsed || sel.rangeCount === 0) return;
     const range = sel.getRangeAt(0);
     if (!scroller.contains(range.commonAncestorContainer)) return;
+    // Only text from the PDF's text layer (not a sticky note's textarea).
+    const node = range.commonAncestorContainer;
+    const el = node instanceof HTMLElement ? node : node.parentElement;
+    if (!el?.closest("[data-page]") || el.closest("[data-interactive]")) return;
     const quote = sel.toString().replace(/\s+/g, " ").trim();
     if (!quote) return;
 
-    const pages = [...scroller.querySelectorAll<HTMLElement>("[data-page]")].map((el) => ({
-      page: Number(el.dataset.page),
-      box: el.getBoundingClientRect(),
+    const pages = [...scroller.querySelectorAll<HTMLElement>("[data-page]")].map((p) => ({
+      page: Number(p.dataset.page),
+      box: p.getBoundingClientRect(),
     }));
     const rects: AnnotationRect[] = [];
     for (const r of range.getClientRects()) {
@@ -90,24 +121,31 @@ export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreat
       top: last.bottom - host.top + scroller.scrollTop + 6,
       left: Math.min(Math.max(last.left - host.left + scroller.scrollLeft, 8), host.width - 260),
     });
-  }, []);
+  }, [placingSticky]);
 
-  // Clicking (not selecting) on a highlight opens it in the sidebar.
+  // Click: place a sticky note (in sticky mode) or open the highlight under the pointer.
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("[data-interactive]")) return; // markers, sticky notes, toolbars
       if (!window.getSelection()?.isCollapsed) return;
-      const pageEl = (e.target as HTMLElement).closest<HTMLElement>("[data-page]");
+      const pageEl = target.closest<HTMLElement>("[data-page]");
       if (!pageEl) return;
       const box = pageEl.getBoundingClientRect();
       const page = Number(pageEl.dataset.page);
       const x = (e.clientX - box.left) / box.width;
       const y = (e.clientY - box.top) / box.height;
-      const hit = annotations.find((a) =>
-        a.rects.some((r) => r.page === page && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h),
+      if (placingSticky) {
+        onCreateSticky({ page, x, y, w: 0, h: 0 }, stickyColor);
+        setPlacingSticky(false);
+        return;
+      }
+      const hit = annotations.find(
+        (a) => a.kind === "highlight" && a.rects.some((r) => r.page === page && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h),
       );
       onActivate(hit?.id ?? null);
     },
-    [annotations, onActivate],
+    [annotations, onActivate, onCreateSticky, placingSticky, stickyColor],
   );
 
   const choose = (color: HighlightColor, withComment: boolean) => {
@@ -119,35 +157,82 @@ export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreat
 
   return (
     <div className="relative flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-zinc-200 bg-white/80 px-4 py-2 text-xs backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
-        <span className="text-zinc-500">
-          {numPages ? `${numPages} pages` : "Loading…"} · select text to highlight or comment
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 py-2 text-xs backdrop-blur">
+        <span className="text-muted">
+          {numPages ? `${numPages} pages` : "Loading…"} ·{" "}
+          {placingSticky ? (
+            <span className="font-medium text-accent">Click anywhere on a page to place the note (Esc to cancel)</span>
+          ) : (
+            "select text to highlight or comment"
+          )}
         </span>
-        <div className="flex items-center gap-1">
-          <ZoomButton onClick={() => setScale((s) => Math.max(MIN_SCALE, +(s - 0.1).toFixed(2)))} label="Zoom out">
-            −
-          </ZoomButton>
-          <button onClick={() => setScale(1)} className="w-12 rounded px-1 py-0.5 tabular-nums hover:bg-zinc-100 dark:hover:bg-zinc-800" title="Fit width">
-            {Math.round(scale * 100)}%
-          </button>
-          <ZoomButton onClick={() => setScale((s) => Math.min(MAX_SCALE, +(s + 0.1).toFixed(2)))} label="Zoom in">
-            +
-          </ZoomButton>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setPlacingSticky((p) => !p)}
+              aria-pressed={placingSticky}
+              className={`flex items-center gap-1.5 rounded-md px-2 py-1 font-medium ${
+                placingSticky ? "bg-accent-solid text-on-accent" : "hover:bg-chip"
+              }`}
+              title="Add a sticky note anywhere on the page"
+            >
+              <StickyIcon className="h-4 w-4" fill={hl(stickyColor)} />
+              Sticky note
+            </button>
+            <span className="flex gap-0.5">
+              {HIGHLIGHT_COLORS.map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setStickyColor(c)}
+                  className={`h-3.5 w-3.5 rounded-full border border-black/10 ${c === stickyColor ? "ring-2 ring-accent-solid ring-offset-1 ring-offset-surface" : ""}`}
+                  style={{ background: hl(c) }}
+                  title={`Sticky note color: ${slots[c].name}`}
+                  aria-label={`Sticky note color: ${slots[c].name}`}
+                />
+              ))}
+            </span>
+          </div>
+          <label className="flex items-center gap-1.5 text-muted" title="Colors used for highlights, comments, and sticky notes">
+            Palette
+            <select
+              value={palette}
+              onChange={(e) => props.onPaletteChange(e.target.value as Palette)}
+              className="rounded border border-line bg-surface px-1 py-0.5 text-fg"
+            >
+              {PALETTES.map((p) => (
+                <option key={p} value={p}>
+                  {PALETTE_DEFS[p].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-center gap-1">
+            <ZoomButton onClick={() => setScale((s) => Math.max(MIN_SCALE, +(s - 0.1).toFixed(2)))} label="Zoom out">
+              −
+            </ZoomButton>
+            <button onClick={() => setScale(1)} className="w-12 rounded px-1 py-0.5 tabular-nums hover:bg-chip" title="Fit width">
+              {Math.round(scale * 100)}%
+            </button>
+            <ZoomButton onClick={() => setScale((s) => Math.min(MAX_SCALE, +(s + 0.1).toFixed(2)))} label="Zoom in">
+              +
+            </ZoomButton>
+          </div>
         </div>
       </div>
 
       <div
         ref={scrollRef}
         onMouseUp={handleMouseUp}
-        onMouseDown={() => setPending(null)}
+        onMouseDown={(e) => !(e.target as HTMLElement).closest("[data-interactive]") && setPending(null)}
         onClick={handleClick}
-        className="relative flex-1 overflow-auto bg-zinc-100 px-6 py-6 dark:bg-zinc-900"
+        // Extra right padding: the margin where comment markers sit.
+        className={`relative flex-1 overflow-auto bg-panel py-6 pl-6 pr-12 ${placingSticky ? "[&_[data-page]]:cursor-crosshair" : ""}`}
       >
         <Document
           file={url}
           onLoadSuccess={({ numPages }) => setNumPages(numPages)}
           suspense={false}
-          loading={<p className="p-8 text-center text-sm text-zinc-500">Loading PDF from arXiv…</p>}
+          loading={<p className="p-8 text-center text-sm text-muted">Loading PDF from arXiv…</p>}
           error={<p className="p-8 text-center text-sm text-red-600">Couldn&apos;t load the PDF. Try the arXiv link instead.</p>}
           className="flex flex-col items-center gap-4"
         >
@@ -156,57 +241,90 @@ export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreat
               <Page pageNumber={n} width={pageWidth} suspense={false} loading={<div style={{ height: pageWidth * 1.3 }} />} />
               {/* Highlights sit above the canvas but don't block text selection. */}
               <div className="pointer-events-none absolute inset-0 z-[3]">
-                {annotations.flatMap((a) =>
-                  a.rects
-                    .filter((r) => r.page === n)
-                    .map((r, i) => (
-                      <div
-                        key={`${a.id}-${i}`}
-                        data-highlight-id={i === 0 ? a.id : undefined}
-                        className={`absolute rounded-[2px] mix-blend-multiply ${HIGHLIGHT_STYLES[a.color].fill} ${
-                          a.id === activeId ? "ring-2 ring-offset-0 " + HIGHLIGHT_STYLES[a.color].ring : ""
-                        }`}
-                        style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }}
-                      />
-                    )),
-                )}
                 {annotations
-                  .filter((a) => a.comment && a.rects[0]?.page === n)
-                  .map((a) => (
-                    <span
-                      key={`c-${a.id}`}
-                      className="absolute -translate-x-full pr-1 text-sm"
-                      style={{ left: `${a.rects[0].x * 100}%`, top: `${a.rects[0].y * 100}%` }}
-                      aria-hidden
-                    >
-                      💬
-                    </span>
-                  ))}
+                  .filter((a) => a.kind === "highlight")
+                  .flatMap((a) =>
+                    a.rects
+                      .filter((r) => r.page === n)
+                      .map((r, i) => (
+                        <div
+                          key={`${a.id}-${i}`}
+                          data-highlight-id={i === 0 ? a.id : undefined}
+                          className="absolute rounded-[2px] mix-blend-multiply"
+                          style={{
+                            left: `${r.x * 100}%`,
+                            top: `${r.y * 100}%`,
+                            width: `${r.w * 100}%`,
+                            height: `${r.h * 100}%`,
+                            background: hl(a.color, 0.55),
+                            outline: a.id === activeId ? `2px solid ${hl(a.color)}` : undefined,
+                            outlineOffset: 1,
+                          }}
+                        />
+                      )),
+                  )}
               </div>
+
+              {/* Comment markers live in the margin beside the line, so they never cover the text. */}
+              {annotations
+                .filter((a) => a.kind === "highlight" && a.comment && a.rects[0]?.page === n)
+                .map((a) => (
+                  <button
+                    key={`c-${a.id}`}
+                    data-interactive
+                    data-comment-marker={a.id}
+                    onClick={() => onActivate(a.id)}
+                    className={`absolute z-[4] flex h-6 w-6 items-center justify-center rounded-md border bg-white text-zinc-700 shadow-sm transition hover:scale-110 ${
+                      a.id === activeId ? "border-zinc-700" : "border-zinc-300"
+                    }`}
+                    style={{ left: "calc(100% + 8px)", top: `calc(${a.rects[0].y * 100}% - 4px)` }}
+                    title={a.comment ?? ""}
+                    aria-label="Open comment"
+                  >
+                    <CommentIcon className="h-4 w-4" fill={hl(a.color)} />
+                  </button>
+                ))}
+
+              {annotations
+                .filter((a) => a.kind === "sticky" && a.rects[0]?.page === n)
+                .map((a) => (
+                  <StickyNote
+                    key={`s-${a.id}`}
+                    note={a}
+                    open={a.id === activeId}
+                    palette={palette}
+                    onOpen={() => onActivate(a.id === activeId ? null : a.id)}
+                    onPatch={(c) => props.onPatch(a.id, c)}
+                    onDelete={() => props.onDelete(a.id)}
+                  />
+                ))}
             </div>
           ))}
         </Document>
 
         {pending && (
           <div
-            className="absolute z-20 flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-800"
+            data-interactive
+            className="absolute z-20 flex items-center gap-1 rounded-lg border border-line bg-surface p-1 shadow-lg"
             style={{ top: pending.top, left: pending.left }}
             onMouseDown={(e) => e.stopPropagation()}
             onMouseUp={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
-            {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((c) => (
+            {HIGHLIGHT_COLORS.map((c) => (
               <button
                 key={c}
                 onClick={() => choose(c, false)}
-                className={`h-6 w-6 rounded-full border border-black/10 ${HIGHLIGHT_STYLES[c].swatch}`}
-                title={`Highlight ${c}`}
-                aria-label={`Highlight ${c}`}
+                className="h-6 w-6 rounded-full border border-black/10 transition hover:scale-110"
+                style={{ background: hl(c) }}
+                title={`Highlight: ${slots[c].name}`}
+                aria-label={`Highlight ${slots[c].name}`}
               />
             ))}
-            <span className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-600" />
-            <button onClick={() => choose("yellow", true)} className="rounded px-2 py-1 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-700">
-              💬 Comment
+            <span className="mx-1 h-5 w-px bg-line" />
+            <button onClick={() => choose("yellow", true)} className="flex items-center gap-1.5 rounded px-2 py-1 text-xs font-medium hover:bg-chip">
+              <CommentIcon className="h-4 w-4" fill={hl("yellow", 0.6)} />
+              Comment
             </button>
           </div>
         )}
@@ -215,9 +333,121 @@ export default function PdfViewer({ url, annotations, activeId, jumpKey, onCreat
   );
 }
 
+/** A note pinned to a spot on the page: a small icon you can drag, which opens into an editable card. */
+function StickyNote({
+  note,
+  open,
+  palette,
+  onOpen,
+  onPatch,
+  onDelete,
+}: {
+  note: ViewerAnnotation;
+  open: boolean;
+  palette: Palette;
+  onOpen: () => void;
+  onPatch: (c: AnnotationPatch) => void;
+  onDelete: () => void;
+}) {
+  const at = note.rects[0];
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const [draft, setDraft] = useState(note.comment ?? "");
+  const start = useRef<{ px: number; py: number; moved: boolean } | null>(null);
+  const pos = drag ?? at;
+  const slots = PALETTE_DEFS[palette].slots;
+
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { px: e.clientX, py: e.clientY, moved: false };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const s = start.current;
+    if (!s) return;
+    if (!s.moved && Math.hypot(e.clientX - s.px, e.clientY - s.py) < 4) return;
+    s.moved = true;
+    const page = e.currentTarget.closest<HTMLElement>("[data-page]")!.getBoundingClientRect();
+    setDrag({
+      x: Math.min(0.98, Math.max(0.01, (e.clientX - page.left) / page.width)),
+      y: Math.min(0.99, Math.max(0.01, (e.clientY - page.top) / page.height)),
+    });
+  };
+  const onPointerUp = () => {
+    const s = start.current;
+    start.current = null;
+    if (s?.moved && drag) {
+      onPatch({ rects: [{ ...at, x: drag.x, y: drag.y }] });
+      setDrag(null);
+    } else {
+      onOpen();
+    }
+  };
+  const save = () => {
+    if ((note.comment ?? "") !== draft.trim()) onPatch({ comment: draft.trim() || null });
+  };
+  const leftSide = pos.x > 0.6; // near the right edge, open the card to the left
+
+  return (
+    <div
+      data-interactive
+      data-highlight-id={note.id}
+      className="absolute z-[5]"
+      style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }}
+      onMouseUp={(e) => e.stopPropagation()}
+    >
+      <button
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        className={`block -translate-x-1/2 -translate-y-1/2 touch-none rounded-md bg-white/90 p-0.5 text-zinc-700 shadow ring-1 transition hover:scale-110 ${
+          open ? "ring-zinc-700" : "ring-zinc-300"
+        } ${drag ? "cursor-grabbing" : "cursor-grab"}`}
+        title={note.comment ? `${note.comment}\n\n(drag to move)` : "Sticky note (drag to move)"}
+        aria-label="Sticky note"
+      >
+        <StickyIcon className="h-5 w-5" fill={hl(note.color)} />
+      </button>
+      {open && (
+        <div
+          className={`absolute top-3 w-60 rounded-md p-2 text-sm text-zinc-900 shadow-xl ring-1 ring-black/10 ${leftSide ? "right-3" : "left-3"}`}
+          style={{ background: hl(note.color) }}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <textarea
+            autoFocus={!note.comment}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={save}
+            onKeyDown={(e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.currentTarget.blur()}
+            rows={4}
+            placeholder="Write a note… (⌘↵ to save)"
+            className="w-full resize-y bg-transparent text-sm leading-snug placeholder:text-zinc-600 focus:outline-none"
+          />
+          <div className="mt-1 flex items-center gap-1 text-xs">
+            {HIGHLIGHT_COLORS.map((c) => (
+              <button
+                key={c}
+                onClick={() => onPatch({ color: c })}
+                className={`h-3.5 w-3.5 rounded-full border border-black/20 ${c === note.color ? "ring-1 ring-zinc-800" : ""}`}
+                style={{ background: hl(c) }}
+                title={slots[c].name}
+                aria-label={`Color: ${slots[c].name}`}
+              />
+            ))}
+            <button onClick={onDelete} className="ml-auto text-zinc-700 hover:text-red-700">
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ZoomButton({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-label={label} title={label} className="h-6 w-6 rounded text-base leading-none hover:bg-zinc-100 dark:hover:bg-zinc-800">
+    <button onClick={onClick} aria-label={label} title={label} className="h-6 w-6 rounded text-base leading-none hover:bg-chip">
       {children}
     </button>
   );

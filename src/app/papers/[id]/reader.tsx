@@ -1,17 +1,39 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import type { Annotation, HighlightColor } from "@/db/schema";
-import { createAnnotation, deleteAnnotation, savePaperNote, updateAnnotation } from "./actions";
-import { HIGHLIGHT_STYLES } from "./highlight-colors";
+import { HIGHLIGHT_COLORS, type Annotation, type AnnotationRect, type HighlightColor, type Palette } from "@/db/schema";
+import { hl, PALETTE_DEFS } from "@/lib/palettes";
+import { toggleAuthorFlag } from "../../actions";
+import { applyAppearance } from "../../appearance";
+import { CommentIcon, StickyIcon } from "../../icons";
+import { saveAppearance } from "../../settings/actions";
+import { createAnnotation, deleteAnnotation, savePaperNote, updateAnnotation, type AnnotationPatch } from "./actions";
 import type { NewSelection } from "./pdf-viewer";
 
 // pdf.js needs the browser, so skip server rendering for the viewer.
 const PdfViewer = dynamic(() => import("./pdf-viewer"), {
   ssr: false,
-  loading: () => <p className="p-8 text-center text-sm text-zinc-500">Loading viewer…</p>,
+  loading: () => <p className="p-8 text-center text-sm text-muted">Loading viewer…</p>,
 });
+
+/** One author of this paper and the other papers by them you've interacted with. */
+export type AuthorConnection = {
+  id: number;
+  name: string;
+  flagged: boolean;
+  papers: {
+    id: string;
+    title: string;
+    publishedAt: Date;
+    read: boolean;
+    starred: boolean;
+    queued: boolean;
+    annotations: number;
+    hasNote: boolean;
+  }[];
+};
 
 type Props = {
   paperId: string;
@@ -19,43 +41,67 @@ type Props = {
   initialAnnotations: Annotation[];
   initialNote: string;
   initialActiveId: number | null;
+  palette: Palette;
+  authors: AuthorConnection[];
 };
 
-export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initialActiveId }: Props) {
+export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initialActiveId, palette: initialPalette, authors }: Props) {
   const [annotations, setAnnotations] = useState(initialAnnotations);
   const [activeId, setActiveId] = useState<number | null>(initialActiveId);
   const [jumpKey, setJumpKey] = useState(0);
   const [focusCommentId, setFocusCommentId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [palette, setPalette] = useState(initialPalette);
+  const [tab, setTab] = useState<"notes" | "authors">("notes");
 
   const sorted = useMemo(
     () => [...annotations].sort((a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0)),
     [annotations],
   );
 
-  const handleCreate = useCallback(
-    async (sel: NewSelection, color: HighlightColor, withComment: boolean) => {
+  const changePalette = (p: Palette) => {
+    setPalette(p);
+    applyAppearance({ palette: p });
+    saveAppearance({ palette: p });
+  };
+
+  const create = useCallback(
+    async (input: { rects: AnnotationRect[]; quote: string; color: HighlightColor; kind: "highlight" | "sticky" }) => {
       setError(null);
       try {
-        const row = await createAnnotation({ paperId, rects: sel.rects, quote: sel.quote, color });
+        const row = await createAnnotation({ paperId, ...input });
         setAnnotations((prev) => [...prev, row]);
         setActiveId(row.id);
-        if (withComment) setFocusCommentId(row.id);
+        return row;
       } catch {
-        setError("Couldn't save that highlight. Are you still signed in?");
+        setError("Couldn't save that. Are you still signed in?");
       }
     },
     [paperId],
   );
 
-  const patch = useCallback(async (id: number, changes: { comment?: string | null; color?: HighlightColor }) => {
-    setAnnotations((prev) => prev.map((a) => (a.id === id ? { ...a, ...changes } : a)));
+  const handleCreate = useCallback(
+    async (sel: NewSelection, color: HighlightColor, withComment: boolean) => {
+      const row = await create({ ...sel, color, kind: "highlight" });
+      if (row && withComment) setFocusCommentId(row.id);
+    },
+    [create],
+  );
+
+  const handleCreateSticky = useCallback(
+    (at: AnnotationRect, color: HighlightColor) => create({ rects: [at], quote: "", color, kind: "sticky" }),
+    [create],
+  );
+
+  const patch = useCallback(async (id: number, changes: AnnotationPatch) => {
+    setAnnotations((prev) => prev.map((a) => (a.id === id ? { ...a, ...changes, page: changes.rects?.[0]?.page ?? a.page } : a)));
     const row = await updateAnnotation(id, changes);
     if (!row) setError("Couldn't save that change.");
   }, []);
 
   const remove = useCallback(async (id: number) => {
     setAnnotations((prev) => prev.filter((a) => a.id !== id));
+    setActiveId((cur) => (cur === id ? null : cur));
     await deleteAnnotation(id);
   }, []);
 
@@ -63,6 +109,8 @@ export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initi
     setActiveId(id);
     setJumpKey((k) => k + 1);
   };
+
+  const linked = authors.filter((a) => a.papers.length > 0).length;
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -72,45 +120,153 @@ export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initi
           annotations={annotations}
           activeId={activeId}
           jumpKey={jumpKey}
+          palette={palette}
+          onPaletteChange={changePalette}
           onCreate={handleCreate}
+          onCreateSticky={handleCreateSticky}
+          onPatch={patch}
+          onDelete={remove}
           onActivate={setActiveId}
         />
       </div>
 
-      <aside className="flex min-h-0 flex-col border-l border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-        <NotesBox paperId={paperId} initial={initialNote} />
+      <aside className="flex min-h-0 flex-col border-l border-line bg-surface">
+        <nav className="flex border-b border-line text-sm">
+          <TabButton active={tab === "notes"} onClick={() => setTab("notes")}>
+            Notes &amp; highlights <span className="text-faint">{annotations.length}</span>
+          </TabButton>
+          <TabButton active={tab === "authors"} onClick={() => setTab("authors")}>
+            Authors <span className="text-faint">{linked > 0 ? `${linked} known` : authors.length}</span>
+          </TabButton>
+        </nav>
 
-        <div className="flex items-baseline justify-between border-t border-zinc-200 px-4 pb-2 pt-4 dark:border-zinc-800">
-          <h2 className="text-sm font-semibold">Highlights & comments</h2>
-          <span className="text-xs text-zinc-500">{annotations.length}</span>
-        </div>
-        {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
-
-        <ul className="min-h-0 flex-1 space-y-2 overflow-auto px-4 pb-6">
-          {sorted.length === 0 && (
-            <li className="rounded-lg border border-dashed border-zinc-300 p-4 text-center text-xs text-zinc-500 dark:border-zinc-700">
-              Select text in the PDF to highlight it or add a comment. Everything is saved to your account.
-            </li>
-          )}
-          {sorted.map((a) => (
-            <AnnotationItem
-              key={a.id}
-              annotation={a}
-              active={a.id === activeId}
-              autoFocus={a.id === focusCommentId}
-              onJump={() => jumpTo(a.id)}
-              onPatch={(c) => patch(a.id, c)}
-              onDelete={() => remove(a.id)}
-            />
-          ))}
-        </ul>
+        {tab === "notes" ? (
+          <>
+            <NotesBox paperId={paperId} initial={initialNote} />
+            <div className="flex items-baseline justify-between border-t border-line px-4 pb-2 pt-4">
+              <h2 className="text-sm font-semibold">Highlights, comments &amp; sticky notes</h2>
+            </div>
+            {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
+            <ul className="min-h-0 flex-1 space-y-2 overflow-auto px-4 pb-6">
+              {sorted.length === 0 && (
+                <li className="rounded-lg border border-dashed border-line p-4 text-center text-xs text-muted">
+                  Select text in the PDF to highlight it or comment, or use “Sticky note” to pin a note anywhere. Everything is
+                  saved to your account.
+                </li>
+              )}
+              {sorted.map((a) => (
+                <AnnotationItem
+                  key={a.id}
+                  annotation={a}
+                  palette={palette}
+                  active={a.id === activeId}
+                  autoFocus={a.id === focusCommentId}
+                  onJump={() => jumpTo(a.id)}
+                  onPatch={(c) => patch(a.id, c)}
+                  onDelete={() => remove(a.id)}
+                />
+              ))}
+            </ul>
+          </>
+        ) : (
+          <AuthorsPanel authors={authors} />
+        )}
       </aside>
     </div>
   );
 }
 
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`-mb-px flex-1 border-b-2 px-3 py-2.5 ${active ? "border-accent-solid font-medium text-fg" : "border-transparent text-muted hover:text-fg"}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
+  const known = authors.filter((a) => a.papers.length > 0 || a.flagged);
+  const others = authors.filter((a) => a.papers.length === 0 && !a.flagged);
+  return (
+    <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4 text-sm">
+      <p className="text-xs text-muted">
+        Authors of this paper, and other papers by them that you&apos;ve read, starred, added to To read, annotated, or taken
+        notes on.
+      </p>
+      {known.length === 0 && (
+        <p className="rounded-lg border border-dashed border-line p-4 text-center text-xs text-muted">
+          None of these authors appear in papers you&apos;ve saved yet.
+        </p>
+      )}
+      <ul className="space-y-3">
+        {known.map((a) => (
+          <li key={a.id} className="rounded-lg border border-line bg-panel p-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className={`font-medium ${a.flagged ? "text-amber-700 dark:text-amber-400" : ""}`}>
+                {a.flagged && "★ "}
+                {a.name}
+              </span>
+              <FlagButton author={a} />
+            </div>
+            {a.papers.length > 0 && (
+              <ul className="mt-2 space-y-1.5">
+                {a.papers.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`/papers/${encodeURIComponent(p.id)}`} className="line-clamp-2 leading-snug hover:underline">
+                      {p.title}
+                    </Link>
+                    <div className="mt-0.5 flex flex-wrap gap-1 text-[11px]">
+                      {p.read && <Badge>Read</Badge>}
+                      {p.queued && <Badge>To read</Badge>}
+                      {p.starred && <Badge>Starred</Badge>}
+                      {p.annotations > 0 && <Badge>{p.annotations} annotation{p.annotations === 1 ? "" : "s"}</Badge>}
+                      {p.hasNote && <Badge>Notes</Badge>}
+                      <span className="text-faint">{new Date(p.publishedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      {others.length > 0 && (
+        <div>
+          <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Other authors</h3>
+          <ul className="space-y-0.5">
+            {others.map((a) => (
+              <li key={a.id} className="flex items-baseline justify-between gap-2">
+                <span className="text-fg-2">{a.name}</span>
+                <FlagButton author={a} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FlagButton({ author }: { author: AuthorConnection }) {
+  return (
+    <form action={toggleAuthorFlag.bind(null, author.id)}>
+      <button className="shrink-0 text-xs text-muted hover:text-amber-600" title="Flagged authors boost a paper's relevance">
+        {author.flagged ? "Unflag" : "Flag"}
+      </button>
+    </form>
+  );
+}
+
+function Badge({ children }: { children: React.ReactNode }) {
+  return <span className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent">{children}</span>;
+}
+
 function AnnotationItem({
   annotation: a,
+  palette,
   active,
   autoFocus,
   onJump,
@@ -118,19 +274,28 @@ function AnnotationItem({
   onDelete,
 }: {
   annotation: Annotation;
+  palette: Palette;
   active: boolean;
   autoFocus: boolean;
   onJump: () => void;
-  onPatch: (c: { comment?: string | null; color?: HighlightColor }) => void;
+  onPatch: (c: AnnotationPatch) => void;
   onDelete: () => void;
 }) {
   const [draft, setDraft] = useState(a.comment ?? "");
   const [editing, setEditing] = useState(autoFocus);
   const ref = useRef<HTMLLIElement>(null);
+  const isSticky = a.kind === "sticky";
+  const slots = PALETTE_DEFS[palette].slots;
 
   useEffect(() => {
     if (active) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [active]);
+  // Sticky notes are edited on the page too; keep the sidebar copy current (adjusting state during render).
+  const [seenComment, setSeenComment] = useState(a.comment);
+  if (seenComment !== a.comment && !editing) {
+    setSeenComment(a.comment);
+    setDraft(a.comment ?? "");
+  }
 
   const commit = () => {
     setEditing(false);
@@ -140,13 +305,22 @@ function AnnotationItem({
   return (
     <li
       ref={ref}
-      className={`group rounded-lg border-l-4 bg-zinc-50 p-3 text-sm dark:bg-zinc-900 ${HIGHLIGHT_STYLES[a.color].bar} ${
-        active ? "ring-1 ring-zinc-400 dark:ring-zinc-600" : ""
-      }`}
+      className={`group rounded-lg border-l-4 bg-panel p-3 text-sm ${active ? "ring-1 ring-faint" : ""}`}
+      style={{ borderLeftColor: hl(a.color) }}
     >
       <button onClick={onJump} className="block w-full text-left">
-        <span className="mb-1 block text-[11px] uppercase tracking-wide text-zinc-400">Page {a.page}</span>
-        <span className="line-clamp-4 italic text-zinc-700 dark:text-zinc-300">“{a.quote}”</span>
+        <span className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-faint">
+          {isSticky ? (
+            <>
+              <StickyIcon className="h-3.5 w-3.5" fill={hl(a.color)} /> Sticky note · page {a.page}
+            </>
+          ) : (
+            <>
+              {a.comment && <CommentIcon className="h-3.5 w-3.5" fill={hl(a.color)} />} Page {a.page}
+            </>
+          )}
+        </span>
+        {!isSticky && <span className="line-clamp-4 italic text-fg-2">“{a.quote}”</span>}
       </button>
 
       {editing ? (
@@ -163,28 +337,34 @@ function AnnotationItem({
             }
           }}
           rows={3}
-          placeholder="Your comment… (⌘↵ to save)"
-          className="mt-2 w-full rounded-md border border-zinc-300 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+          placeholder={isSticky ? "Your note… (⌘↵ to save)" : "Your comment… (⌘↵ to save)"}
+          className="mt-2 w-full rounded-md border border-line bg-surface p-2 text-sm"
         />
       ) : a.comment ? (
-        <p onClick={() => setEditing(true)} className="mt-2 cursor-text whitespace-pre-wrap text-zinc-900 dark:text-zinc-100">
+        <p onClick={() => setEditing(true)} className="mt-2 cursor-text whitespace-pre-wrap text-fg">
           {a.comment}
+        </p>
+      ) : isSticky ? (
+        <p onClick={() => setEditing(true)} className="mt-1 cursor-text text-faint">
+          Empty note
         </p>
       ) : null}
 
-      <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500 opacity-70 group-hover:opacity-100">
-        {!editing && !a.comment && (
-          <button onClick={() => setEditing(true)} className="hover:text-zinc-900 dark:hover:text-zinc-100">
-            + Comment
+      <div className="mt-2 flex items-center gap-2 text-xs text-muted opacity-70 group-hover:opacity-100">
+        {!editing && !a.comment && !isSticky && (
+          <button onClick={() => setEditing(true)} className="flex items-center gap-1 hover:text-fg">
+            <CommentIcon className="h-3.5 w-3.5" /> Comment
           </button>
         )}
         <span className="flex gap-1">
-          {(Object.keys(HIGHLIGHT_STYLES) as HighlightColor[]).map((c) => (
+          {HIGHLIGHT_COLORS.map((c) => (
             <button
               key={c}
               onClick={() => onPatch({ color: c })}
-              className={`h-3.5 w-3.5 rounded-full ${HIGHLIGHT_STYLES[c].swatch} ${c === a.color ? "ring-1 ring-zinc-500" : ""}`}
-              aria-label={`Change color to ${c}`}
+              className={`h-3.5 w-3.5 rounded-full border border-black/10 ${c === a.color ? "ring-1 ring-muted ring-offset-1 ring-offset-panel" : ""}`}
+              style={{ background: hl(c) }}
+              title={slots[c].name}
+              aria-label={`Change color to ${slots[c].name}`}
             />
           ))}
         </span>
@@ -212,16 +392,13 @@ function NotesBox({ paperId, initial }: { paperId: string; initial: string }) {
     });
   }, [paperId]);
 
-  // Save on leave if there are unsaved edits.
   useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
     <div className="p-4">
       <div className="mb-1.5 flex items-baseline justify-between">
         <h2 className="text-sm font-semibold">Notes</h2>
-        <span className="text-xs text-zinc-400">
-          {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
-        </span>
+        <span className="text-xs text-faint">{status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}</span>
       </div>
       <textarea
         value={text}
@@ -235,7 +412,7 @@ function NotesBox({ paperId, initial }: { paperId: string; initial: string }) {
         onBlur={() => status === "idle" && text !== initial && save()}
         rows={6}
         placeholder="Your thoughts on this paper: key results, questions, how it relates to your work…"
-        className="w-full resize-y rounded-md border border-zinc-300 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full resize-y rounded-md border border-line bg-surface p-2 text-sm"
       />
     </div>
   );

@@ -8,6 +8,8 @@ import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { requireUser } from "@/lib/session";
 import { getCachedInsights } from "@/lib/insights";
 import { getLocalDigests } from "@/lib/digests";
+import { getSettings } from "@/lib/settings";
+import { AppearanceSync } from "./appearance";
 import { signOut } from "./login/actions";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
@@ -49,15 +51,20 @@ export default function Home({ searchParams }: PageProps<"/">) {
 
 async function UserBar() {
   const user = await requireUser();
+  const settings = await getSettings(user.id);
   return (
-    <div className="-mt-4 flex items-center justify-end gap-3 text-xs text-zinc-500">
-      <Link href="/annotations" className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">
+    <div className="-mt-4 flex items-center justify-end gap-3 text-xs text-muted">
+      <AppearanceSync settings={settings} />
+      <Link href="/annotations" className="hover:text-fg hover:underline">
         My annotations
       </Link>
-      <span className="text-zinc-300 dark:text-zinc-700">|</span>
+      <Link href="/settings" className="hover:text-fg hover:underline">
+        Settings
+      </Link>
+      <span className="text-faint">|</span>
       <span>{user.name || user.email}</span>
       <form action={signOut}>
-        <button className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">Sign out</button>
+        <button className="hover:text-fg hover:underline">Sign out</button>
       </form>
     </div>
   );
