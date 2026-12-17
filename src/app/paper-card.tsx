@@ -44,7 +44,7 @@ export function PaperCard({
           <div className="space-y-2">
             {(paper.relevance > 0 || rank) && <RelevanceRow paper={paper} rank={rank} />}
 
-            <h3 className="text-[17px] font-bold leading-snug">
+            <h3 className="text-[15px] font-bold leading-snug">
               <Link href={href} className="hover:underline" title="Open reader">
                 <MathText text={paper.title} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
               </Link>

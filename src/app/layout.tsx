@@ -1,23 +1,17 @@
 import type { Metadata } from "next";
-import { Lato, Space_Mono, VT323 } from "next/font/google";
+import { Space_Mono, VT323 } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { paletteCss } from "@/lib/palettes";
 import { THEMES } from "@/db/schema";
-import { Starfield } from "./starfield";
+import { ShootingStars, Starfield } from "./starfield";
 
-const lato = Lato({
-  variable: "--font-lato",
-  subsets: ["latin", "latin-ext"],
-  weight: ["300", "400", "700", "900"],
-  style: ["normal", "italic"],
-});
-
-// Retro terminal accents: Space Mono for buttons and labels, VT323 (pixel) for headings. Lato for reading.
+// Retro terminal type: Space Mono for all text, VT323 (pixel) for headings.
 const spaceMono = Space_Mono({
   variable: "--font-space-mono",
   subsets: ["latin", "latin-ext"],
   weight: ["400", "700"],
+  style: ["normal", "italic"],
 });
 
 const vt323 = VT323({
@@ -42,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-palette="classic"
       // The script below may change data-mode/data-theme before React hydrates.
       suppressHydrationWarning
-      className={`${lato.variable} ${spaceMono.variable} ${vt323.variable} h-full antialiased`}
+      className={`${spaceMono.variable} ${vt323.variable} h-full antialiased`}
     >
       <head>
         {/* Apply your saved appearance before first paint (no light/dark flash). Settings page keeps it in sync. */}
@@ -52,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="relative isolate flex min-h-full flex-col">
         <Starfield />
         {children}
+        <ShootingStars />
       </body>
     </html>
   );
