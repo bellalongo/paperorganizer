@@ -135,7 +135,7 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
   const recurring = [...termCounts]
     .filter(([t, n]) => !yoursLower.has(t.toLowerCase()) && (n > 1 || all.length < 8))
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 24);
+    .slice(0, 8);
 
   const matchesFilter: Record<Filter, (e: Entry) => boolean> = {
     all: () => true,
