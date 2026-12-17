@@ -44,11 +44,22 @@ export function PaperCard({
           <div className="space-y-2">
             {(paper.relevance > 0 || rank) && <RelevanceRow paper={paper} rank={rank} />}
 
-            <h3 className="text-[15px] font-bold leading-snug">
-              <Link href={href} className="hover:underline" title="Open reader">
-                <MathText text={paper.title} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
-              </Link>
-            </h3>
+            <div className="flex items-start gap-2">
+              <form action={toggleStar.bind(null, paper.id)} className="shrink-0">
+                <button
+                  className={`text-lg leading-snug ${paper.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`}
+                  aria-label={paper.starred ? "Unstar" : "Star"}
+                  title={paper.starred ? "Unstar" : "Star"}
+                >
+                  {paper.starred ? "★" : "☆"}
+                </button>
+              </form>
+              <h3 className="text-[15px] font-bold leading-snug">
+                <Link href={href} className="hover:underline" title="Open reader">
+                  <MathText text={paper.title} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
+                </Link>
+              </h3>
+            </div>
 
             <div className="text-sm leading-relaxed text-muted">
               {shown.map((a, i) => (
@@ -107,15 +118,6 @@ export function PaperCard({
         </div>
 
         <div className="flex w-[6.5rem] shrink-0 flex-col items-stretch gap-1.5 text-center">
-          <form action={toggleStar.bind(null, paper.id)} className="self-end">
-            <button
-              className={`text-xl leading-none ${paper.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`}
-              aria-label={paper.starred ? "Unstar" : "Star"}
-              title={paper.starred ? "Unstar" : "Star"}
-            >
-              {paper.starred ? "★" : "☆"}
-            </button>
-          </form>
           <form action={toggleQueue.bind(null, paper.id)}>
             <button
               className={`w-full rounded-md px-2 py-1 text-xs font-medium ${paper.queued ? STATUS.queuedOn : STATUS.queuedOff}`}
