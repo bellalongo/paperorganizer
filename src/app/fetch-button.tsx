@@ -1,31 +1,36 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { RANGES, type Range } from "@/lib/ranges";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { RANGES, isRange, type Range } from "@/lib/ranges";
 import { fetchPapers } from "./actions";
+import { Dropdown } from "./dropdown";
 
-/** `onBanner`: sits on the solid accent banner, so it uses light controls and text in the banner colour. */
-export function FetchButton({ onBanner = false }: { onBanner?: boolean }) {
+const OPTIONS = (Object.keys(RANGES) as Range[]).map((value) => ({ value, label: RANGES[value].label }));
+
+/** The day range both picks what to fetch and filters the Inbox (it lives in the URL as ?range=). */
+export function FetchButton() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const urlRange = params.get("range");
+  const range: Range = isRange(urlRange) ? urlRange : "today";
   const [pending, startTransition] = useTransition();
-  const [range, setRange] = useState<Range>("today");
   const [message, setMessage] = useState<string | null>(null);
+
+  const setRange = (r: Range) => {
+    const next = new URLSearchParams(params);
+    if (r === "today") next.delete("range");
+    else next.set("range", r);
+    next.delete("show");
+    setMessage(null);
+    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+  };
 
   return (
     <div className="flex flex-col items-end gap-1 text-sm">
       <div className="flex items-center gap-2">
-        <select
-          value={range}
-          onChange={(e) => setRange(e.target.value as Range)}
-          disabled={pending}
-          aria-label="Time range"
-          className={`rounded-md border py-1.5 pl-4 pr-8 ${onBanner ? "border-transparent bg-surface text-fg" : "border-line bg-surface"}`}
-        >
-          {Object.entries(RANGES).map(([key, r]) => (
-            <option key={key} value={key}>
-              {r.label}
-            </option>
-          ))}
-        </select>
+        <Dropdown label="Time range" value={range} options={OPTIONS} onChange={setRange} disabled={pending} className="w-36" />
         <button
           disabled={pending}
           onClick={() =>
@@ -39,18 +44,19 @@ export function FetchButton({ onBanner = false }: { onBanner?: boolean }) {
                       ? "Already up to date (fetched in the last few minutes)."
                       : `Fetched ${r.fetched} papers, ${r.added} new.`),
                 );
+                router.refresh();
               } catch (e) {
                 setMessage(e instanceof Error ? e.message : "Fetch failed");
               }
             })
           }
-          className={`rounded-md px-4 py-1.5 font-bold disabled:opacity-50 ${onBanner ? "bg-surface text-accent hover:bg-panel" : "btn-primary"}`}
+          className="btn-primary rounded-md px-4 py-1.5 font-bold disabled:opacity-50"
         >
           {pending ? "Fetching…" : "Fetch papers"}
         </button>
       </div>
-      {pending && <span className={`text-xs ${onBanner ? "opacity-85" : "text-muted"}`}>Asking arXiv…</span>}
-      {message && !pending && <span className={`max-w-xs text-right text-xs ${onBanner ? "opacity-85" : "text-muted"}`}>{message}</span>}
+      {pending && <span className="text-xs text-muted">Asking arXiv…</span>}
+      {message && !pending && <span className="max-w-xs text-right text-xs text-muted">{message}</span>}
     </div>
   );
 }

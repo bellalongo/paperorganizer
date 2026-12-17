@@ -1,7 +1,9 @@
 import type { PaperFigure } from "@/db/schema";
 
+export type PickedFigure = { role: string; figure: PaperFigure };
+
 /** First, most-cited, and last figure (deduplicated, in that order). */
-export function pickFigures(figures: PaperFigure[]): { role: string; figure: PaperFigure }[] {
+export function pickFigures(figures: PaperFigure[]): PickedFigure[] {
   if (figures.length === 0) return [];
   const first = figures[0];
   const last = figures[figures.length - 1];

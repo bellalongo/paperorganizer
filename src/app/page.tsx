@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { getFeed, getViewCounts, VIEWS, type View } from "@/lib/feed";
+import { getFeed, getViewCounts, inboxSince, VIEWS, type View } from "@/lib/feed";
+import { RANGES, isRange, type Range } from "@/lib/ranges";
 import { addKeyword, removeInterest, toggleCategory } from "./actions";
 import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { requireUser } from "@/lib/session";
@@ -35,9 +36,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<div className="h-5" />}>
         <UserBar />
       </Suspense>
-      <header className="bubble overflow-hidden rounded-3xl border bg-surface">
+      <header className="bubble relative z-20 rounded-3xl border bg-surface">
         {/* Title bar of an old terminal window */}
-        <div className="flex items-center justify-between border-b-[1.5px] border-[var(--ink)] bg-accent-solid px-4 py-1.5 font-mono text-[11px] text-on-accent">
+        <div className="flex items-center justify-between rounded-t-[calc(var(--radius-3xl)-1.5px)] border-b-[1.5px] border-[var(--ink)] bg-accent-solid px-4 py-1.5 font-mono text-[11px] text-on-accent">
           <span className="flex gap-1.5" aria-hidden>
             <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
             <span className="h-2.5 w-2.5 border-[1.5px] border-current" />
@@ -47,7 +48,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
           <span aria-hidden>✦ ✧</span>
         </div>
         <div className="relative flex flex-wrap items-center justify-between gap-4 px-7 py-6">
-          <BannerStars />
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-b-3xl">
+            <BannerStars />
+          </div>
           <div className="relative">
             <h1 className="text-6xl">
               <span className="text-accent">&gt;</span> Paper Organizer<span className="cursor text-accent">▌</span>
@@ -55,7 +58,9 @@ export default function Home({ searchParams }: PageProps<"/">) {
             <p className="mt-1 font-mono text-xs text-muted">today&apos;s astro-ph, ranked by what you care about</p>
           </div>
           <div className="relative">
-            <FetchButton />
+            <Suspense fallback={<div className="h-9 w-64" />}>
+              <FetchButton />
+            </Suspense>
           </div>
         </div>
       </header>
@@ -89,8 +94,8 @@ async function UserBar() {
       <Link href="/terms" className="hover:text-fg hover:underline">
         Search terms
       </Link>
-      <Link href="/annotations" className="hover:text-fg hover:underline">
-        My annotations
+      <Link href="/papers" className="hover:text-fg hover:underline">
+        My papers
       </Link>
       <Link href="/settings" className="hover:text-fg hover:underline">
         Settings
@@ -215,8 +220,11 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
   const raw = params.view;
   const showAll = params.show === "all";
   const view: View = VIEWS.includes(raw as View) ? (raw as View) : "new";
+  const range: Range = isRange(params.range) ? params.range : "today";
   const user = await requireUser();
-  const [{ papers, keywords }, counts] = await Promise.all([getFeed(user.id, view), getViewCounts(user.id)]);
+  const since = await inboxSince(user.id, range);
+  const [{ papers, keywords }, counts] = await Promise.all([getFeed(user.id, view, since), getViewCounts(user.id, since)]);
+  const rangeText = range === "today" ? "the latest listing" : RANGES[range].label.toLowerCase();
 
   const isInbox = view === "new";
   const matches = isInbox ? papers.filter((p) => p.score > 0) : [];
@@ -239,7 +247,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
         {VIEWS.map((v) => (
           <Link
             key={v}
-            href={v === "new" ? "/" : `/?view=${v}`}
+            href={`/?${new URLSearchParams({ ...(v !== "new" && { view: v }), ...(range !== "today" && { range }) })}`}
             title={VIEW_HINTS[v]}
             className={`rounded-md px-4 py-1.5 transition ${
               v === view ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
@@ -249,9 +257,19 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
           </Link>
         ))}
       </nav>
-      <p className="-mt-3 pl-4 text-xs text-muted">{VIEW_HINTS[view]}.</p>
+      <p className="-mt-3 pl-4 text-xs text-muted">
+        {VIEW_HINTS[view]}
+        {isInbox && since && (
+          <>
+            {" "}
+            from {rangeText} (since {since.toLocaleDateString(undefined, { month: "short", day: "numeric" })}). Change it next to{" "}
+            <b>Fetch papers</b>
+          </>
+        )}
+        .
+      </p>
 
-      {papers.length === 0 && <EmptyState view={view} total={counts.all} />}
+      {papers.length === 0 && <EmptyState view={view} total={counts.all} rangeText={rangeText} />}
 
       {top.length > 0 && (
         <Section title={`Top ${top.length} for you`} subtitle="Highest relevance to your keywords and the authors you know">
@@ -273,7 +291,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
           {visibleRest.map((p) => card(p, { autoFigures: !isInbox }))}
           {visibleRest.length < rest.length && (
             <Link
-              href={`/?${new URLSearchParams({ ...(view !== "new" && { view }), show: "all" })}`}
+              href={`/?${new URLSearchParams({ ...(view !== "new" && { view }), ...(range !== "today" && { range }), show: "all" })}`}
               className="block rounded-3xl border border-dashed border-line p-4 text-center text-sm text-muted hover:text-fg"
             >
               Show all {rest.length} papers
@@ -299,12 +317,12 @@ function Section({ title, subtitle, children }: { title: string; subtitle?: stri
   );
 }
 
-function EmptyState({ view, total }: { view: View; total: number }) {
+function EmptyState({ view, total, rangeText }: { view: View; total: number; rangeText: string }) {
   const message =
     total === 0
       ? "No papers yet. Click “Fetch papers” to pull the latest astro-ph listings."
       : view === "new"
-        ? "You're all caught up."
+        ? `You're all caught up on ${rangeText}. Pick a longer range next to “Fetch papers”, or fetch again.`
         : view === "queue"
           ? "Your To read list is empty. Click “+ To read” on any paper to save it here."
           : view === "starred"

@@ -40,7 +40,7 @@ export async function createAnnotation(input: {
       kind: ANNOTATION_KINDS.includes(input.kind as AnnotationKind) ? input.kind : "highlight",
     })
     .returning();
-  revalidatePath("/annotations");
+  revalidatePath("/papers");
   return row;
 }
 
@@ -61,7 +61,7 @@ export async function updateAnnotation(id: number, patch: AnnotationPatch) {
     .set(set)
     .where(and(eq(schema.annotations.id, id), eq(schema.annotations.userId, user.id)))
     .returning();
-  revalidatePath("/annotations");
+  revalidatePath("/papers");
   return row ?? null;
 }
 
@@ -70,7 +70,7 @@ export async function deleteAnnotation(id: number) {
   await db
     .delete(schema.annotations)
     .where(and(eq(schema.annotations.id, id), eq(schema.annotations.userId, user.id)));
-  revalidatePath("/annotations");
+  revalidatePath("/papers");
 }
 
 /** Your free-form notes on a paper (one note document per paper). */
@@ -84,6 +84,6 @@ export async function savePaperNote(paperId: string, body: string) {
   } else if (text.trim()) {
     await db.insert(schema.notes).values({ userId: user.id, paperId: String(paperId), body: text });
   }
-  revalidatePath("/annotations");
+  revalidatePath("/papers");
   return { savedAt: new Date() };
 }

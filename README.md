@@ -42,13 +42,13 @@ Pick a range (Today, Last 3 days, Last week) and click **Fetch papers**. By defa
 
 ### Using it
 
-- **Inbox**: everything you haven't read or skipped, with your **Top 5** first. Each paper has a **relevance score** (0–100; hover it for the breakdown: keyword in title +3, in abstract +1, saved author +5, author you've read +2).
+- **Inbox**: everything you haven't read or skipped from the day range picked next to **Fetch papers** (Today = the latest listing), with your **Top 5** first. Keywords are highlighted in your theme color; hover a figure for a large preview with its caption. Each paper has a **relevance score** (0–100; hover it for the breakdown: keyword in title +3, in abstract +1, saved author +5, author you've read +2).
 - **To read**: your reading list. Click **+ To read** on any paper; marking it read takes it off the list.
 - **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move, drag its corner to resize), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
 - **Author pages**: click any author name. Shows their institution and research areas (from [OpenAlex](https://openalex.org), matched by name; only the name is sent), themes in their papers, your private note on them, your annotations on their papers, their first-author vs co-authored papers, and their latest arXiv papers.
 - **Key terms**: click a key term, method, or software name on any paper (or use **Search terms** in the top bar) to see every paper in your library about it from the last day, last 3 days, or last week (the default), ranked by how central the term is, with the term highlighted in your theme color and the terms that often come with it. One click adds it to your keywords.
 - **Saved authors**: press **☆ Save author** on an author page (or **Save** in the reader's Authors tab). **★ Saved** in the top bar lists them all with their institution, papers in your library, latest paper, and your note.
-- **My annotations**: everything you've marked, grouped by paper, sortable.
+- **My papers**: every paper you've annotated, noted, starred, queued, or read, with your highlights, comments, and notes. Filter (Annotated / To read / Read / Starred), sort, and search across titles, abstracts, highlights, comments, and notes. **Your keywords** shows how many of your papers mention each of your keywords, plus key terms that keep coming up; each paper lists its relevant keywords. Click any of them to filter.
 - **Settings**: light/dark/system mode, a color theme built from the [Paranal colormaps](https://github.com/granttremblay/Paranal_Colormaps) (Twilight, Dawn, Morning, Daylight, Noon, Dusk, Sunset, Midnight), and highlight palette (including a colorblind-safe one).
 - Titles and abstracts render their LaTeX ($z\sim7$, H$\alpha$) with KaTeX. Reading status is color-coded: green = read, orange = to read.
 
@@ -84,7 +84,7 @@ src/
   app/page.tsx        home: interests, tabs, ranked feed
   app/paper-card.tsx  one paper: highlights, authors, actions
   app/papers/[id]/    PDF reader (react-pdf), highlights + comments + notes
-  app/annotations/    everything you've annotated
+  app/papers/page.tsx My papers: your papers, annotations, keyword search
   lib/arxiv-html.ts   figures + text from arXiv's HTML version
   lib/insights.ts     Claude digest (summary, keywords, methods), cached per paper
   app/api/papers/[id]/pdf  serves PDFs, cached in data/pdfs/
@@ -98,7 +98,7 @@ drizzle/              generated SQL migrations
 - [x] Curated feed: ranked by keywords, saved authors, authors you've read
 - [x] Mark read / skip / star; save authors from their author page, listed under **Saved**
 - [x] PDF reader: highlight, comment, and take notes, saved to your account
-- [x] My annotations page
+- [x] My papers page (annotations, keyword search)
 - [x] Figures (first / most cited / last), key terms, methods; free digest or Claude summary
 - [x] Inbox + To read list, Top 5, relevance score
 - [x] Sticky notes, comment markers in the margin, highlight palettes

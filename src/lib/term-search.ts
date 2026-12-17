@@ -5,7 +5,7 @@ import { getLocalDigests } from "./digests";
 import type { LocalDigest } from "./local-digest";
 import { plainText } from "./local-digest";
 import { escapeRegex } from "./relevance";
-import { KIND_LABELS, type TermKind } from "./terms";
+import type { TermKind } from "./terms";
 
 export type TermHit = {
   id: string;
@@ -19,7 +19,6 @@ export type TermHit = {
   queued: boolean;
   /** How central the term is to this paper; only for ordering. */
   score: number;
-  why: string[];
   /** A sentence from the abstract that mentions the term, if one does. */
   snippet: string | null;
   digest: LocalDigest;
@@ -76,10 +75,6 @@ export async function searchTerm(userId: string, term: string, kind: TermKind = 
     const inAbstract = kind === "term" ? (abstract.match(re)?.length ?? 0) : 0;
     if (!listed && !inTitle && !inAbstract) continue;
 
-    const why: string[] = [];
-    if (listed) why.push(kind === "term" ? "key term" : `${KIND_LABELS[kind].toLowerCase()} detected`);
-    if (inTitle) why.push("in title");
-    if (inAbstract) why.push(`${inAbstract}× in abstract`);
     const snippet =
       kind === "term"
         ? (abstract.split(/(?<=[.!?])\s+(?=[A-Z])/).find((s) => {
@@ -91,7 +86,6 @@ export async function searchTerm(userId: string, term: string, kind: TermKind = 
     hits.push({
       ...r,
       score: (listed ? 5 : 0) + inTitle * 4 + Math.min(inAbstract, 5),
-      why,
       snippet,
       digest,
     });

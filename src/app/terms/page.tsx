@@ -159,11 +159,6 @@ async function Results({ searchParams }: PageProps<"/terms">) {
             return (
               <li key={h.id} className="rounded-3xl border border-line bg-surface p-5 bubble">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  {h.why.map((w) => (
-                    <span key={w} className="rounded-md bg-yellow-100 px-2 py-0.5 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200">
-                      {w}
-                    </span>
-                  ))}
                   {h.status === "read" && <Badge tone="read">Read</Badge>}
                   {h.queued && <Badge tone="queued">To read</Badge>}
                   {h.starred && <Badge>★ Starred</Badge>}

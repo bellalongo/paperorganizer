@@ -6,7 +6,7 @@
 export const STATUS = {
   // Solid, saturated fills so they pop on any theme; a brighter, lighter shade in dark mode.
   readOn:
-    "border border-emerald-700 bg-emerald-500 font-bold text-emerald-950 dark:border-emerald-500 dark:bg-emerald-300 dark:text-emerald-950",
+    "border border-emerald-800 bg-emerald-600 font-bold text-white dark:border-emerald-400/70 dark:bg-emerald-700 dark:text-emerald-50",
   queuedOn:
     "border border-orange-700 bg-orange-500 font-bold text-orange-950 dark:border-orange-500 dark:bg-orange-300 dark:text-orange-950",
   queuedOff:

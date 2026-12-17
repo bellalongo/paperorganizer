@@ -1,7 +1,8 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, max, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { isAstroCategory } from "./astro";
+import { RANGES, type Range } from "./ranges";
 import { scorePaper, type Reason, type ScoredAuthor } from "./relevance";
 
 /** new = Inbox (everything unread), queue = your "To read" list. */
@@ -60,10 +61,25 @@ function subfieldFilter(categories: string[]): SQL | undefined {
 const scoped = (view: View, categories: string[]) =>
   view === "new" || view === "all" ? subfieldFilter(categories) : undefined;
 
+/**
+ * Start of the Inbox window for a day range, counted back from the newest paper in your subfields
+ * (so "Today" means the latest listing even on a weekend). Null when you have no papers yet.
+ */
+export async function inboxSince(userId: string, range: Range): Promise<Date | null> {
+  const { categories } = await getInterests(userId);
+  const [{ newest }] = await db.select({ newest: max(papers.publishedAt) }).from(papers).where(subfieldFilter(categories));
+  if (!newest) return null;
+  return new Date(newest.getTime() - (RANGES[range].days ?? 1) * 86_400_000);
+}
+
+/** The Inbox only shows papers inside the chosen day range. */
+const inWindow = (view: View, since: Date | null) => (view === "new" && since ? gte(papers.publishedAt, since) : undefined);
+
 /** Papers for a view, with authors attached and ranked by relevance (then newest first). */
 export async function getFeed(
   userId: string,
   view: View,
+  since: Date | null = null,
   limit = 2000,
 ): Promise<{ papers: FeedPaper[]; keywords: string[] }> {
   const { keywords, categories } = await getInterests(userId);
@@ -72,7 +88,7 @@ export async function getFeed(
     .select({ paper: papers, status, starred, queuedAt })
     .from(papers)
     .leftJoin(userPapers, withUserState(userId))
-    .where(and(filters[view], scoped(view, categories)))
+    .where(and(filters[view], scoped(view, categories), inWindow(view, since)))
     .orderBy(desc(papers.publishedAt))
     .limit(limit);
   if (rows.length === 0) return { papers: [], keywords };
@@ -143,7 +159,7 @@ export async function getFeed(
   return { papers: feed.map(({ queuedAt, ...p }) => p), keywords };
 }
 
-export async function getViewCounts(userId: string): Promise<Record<View, number>> {
+export async function getViewCounts(userId: string, since: Date | null = null): Promise<Record<View, number>> {
   const { categories } = await getInterests(userId);
   const [[n], [q], [s], [r], [a]] = await Promise.all(
     VIEWS.map((v) =>
@@ -151,7 +167,7 @@ export async function getViewCounts(userId: string): Promise<Record<View, number
         .select({ n: count() })
         .from(papers)
         .leftJoin(userPapers, withUserState(userId))
-        .where(and(filters[v], scoped(v, categories))),
+        .where(and(filters[v], scoped(v, categories), inWindow(v, since))),
     ),
   );
   return { new: n.n, queue: q.n, starred: s.n, read: r.n, all: a.n };

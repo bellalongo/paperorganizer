@@ -163,7 +163,7 @@ function AuthorName({ author }: { author: FeedPaper["authors"][number] }) {
 }
 
 function reasonText(r: Reason) {
-  if (r.kind === "keyword") return `${r.keyword}${r.inTitle ? " (in title)" : ""}`;
+  if (r.kind === "keyword") return r.keyword;
   if (r.kind === "flagged") return `★ ${r.name}`;
   return `read before: ${r.name}${r.count > 1 ? ` ×${r.count}` : ""}`;
 }
@@ -186,15 +186,14 @@ function RelevanceRow({ paper, rank }: { paper: FeedPaper; rank?: number }) {
           <span className="text-line">{"░".repeat(10 - Math.round(paper.relevance / 10))}</span>
         </span>
       </span>
-      {paper.reasons.map((r, i) => (
+      {/* Keywords are already highlighted in the title/abstract; only author reasons get a chip. */}
+      {paper.reasons.filter((r) => r.kind !== "keyword").map((r, i) => (
         <span
           key={i}
           className={`rounded-md px-2 py-0.5 ${
-            r.kind === "keyword"
-              ? "bg-yellow-100 text-yellow-900 dark:bg-yellow-500/20 dark:text-yellow-200"
-              : r.kind === "flagged"
-                ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200"
-                : "bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200"
+            r.kind === "flagged"
+              ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200"
+              : "bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200"
           }`}
         >
           {reasonText(r)}

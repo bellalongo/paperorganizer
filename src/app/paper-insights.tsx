@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { PaperInsights as Insights } from "@/db/schema";
-import { pickFigures } from "@/lib/figures";
+import { pickFigures, type PickedFigure } from "@/lib/figures";
 import type { LocalDigest } from "@/lib/local-digest";
 import { termHref, type TermKind } from "@/lib/terms";
 
@@ -92,25 +93,7 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
       {picks.length > 0 ? (
         <div className={`grid gap-2 ${picks.length === 1 ? "grid-cols-1" : picks.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
           {picks.map(({ role, figure }) => (
-            <a
-              key={figure.id}
-              href={figure.imageUrl}
-              target="_blank"
-              rel="noreferrer"
-              title={`${role} · ${figure.label}${figure.refCount ? ` · referenced ${figure.refCount}× in the text` : ""}\n\n${figure.caption}`}
-              className="group block overflow-hidden rounded-lg border border-line bg-white"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures, mix of PNG and SVG */}
-              <img
-                src={figure.imageUrl}
-                alt={`${figure.label}: ${figure.caption.slice(0, 120)}`}
-                loading="lazy"
-                className="h-60 w-full bg-white object-contain p-1.5 transition group-hover:scale-[1.03]"
-              />
-              <div className="border-t border-zinc-100 bg-white px-2 py-1 text-center text-xs font-medium text-zinc-700">
-                {figure.label}
-              </div>
-            </a>
+            <FigureThumb key={figure.id} role={role} figure={figure} />
           ))}
         </div>
       ) : state === "loading" || (auto && !data && state !== "error") ? (
@@ -183,5 +166,67 @@ function FigureSkeleton() {
         <div key={i} className="h-[17rem] rounded-lg bg-chip" />
       ))}
     </div>
+  );
+}
+
+/** A figure thumbnail; hovering it opens a large preview with the caption in the middle of the screen. */
+function FigureThumb({ role, figure }: PickedFigure) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const show = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(true), 180);
+  };
+  const hide = () => {
+    clearTimeout(timer.current);
+    setOpen(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  return (
+    <>
+      <a
+        href={figure.imageUrl}
+        target="_blank"
+        rel="noreferrer"
+        onMouseEnter={show}
+        onMouseLeave={hide}
+        onFocus={show}
+        onBlur={hide}
+        className="group block overflow-hidden rounded-lg border-[1.5px] border-line bg-white transition hover:-translate-y-0.5 hover:border-[var(--ink)] hover:shadow-[3px_3px_0_0_var(--ink)]"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures, mix of PNG and SVG */}
+        <img
+          src={figure.imageUrl}
+          alt={`${figure.label}: ${figure.caption.slice(0, 120)}`}
+          loading="lazy"
+          className="h-60 w-full bg-white object-contain p-1.5"
+        />
+        <div className="border-t border-zinc-100 bg-white px-2 py-1 text-center text-xs font-medium text-zinc-700">
+          {figure.label}
+        </div>
+      </a>
+      {open &&
+        createPortal(
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-6" aria-hidden>
+            <div className="figure-pop bubble w-[min(880px,94vw)] overflow-hidden rounded-xl border bg-surface">
+              <div className="flex items-center justify-between border-b-[1.5px] border-[var(--ink)] bg-accent-solid px-3 py-1 font-mono text-[11px] text-on-accent">
+                <span>
+                  ✦ {figure.label} · {role}
+                </span>
+                {figure.refCount ? <span>referenced {figure.refCount}× in the text</span> : <span>✧</span>}
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures */}
+              <img src={figure.imageUrl} alt="" className="max-h-[64vh] w-full bg-white object-contain p-4" />
+              {figure.caption && (
+                <p className="line-clamp-5 border-t-[1.5px] border-[var(--ink)] px-4 py-3 text-xs leading-relaxed text-fg-2">
+                  <span className="font-bold text-accent">{figure.label}.</span> {figure.caption}
+                </p>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
