@@ -7,6 +7,7 @@ import type { PaperInsights as Insights } from "@/db/schema";
 import { pickFigures, type PickedFigure } from "@/lib/figures";
 import type { LocalDigest } from "@/lib/local-digest";
 import { termHref, type TermKind } from "@/lib/terms";
+import { MathText } from "./math-text";
 
 type Props = {
   paperId: string;
@@ -169,19 +170,32 @@ function FigureSkeleton() {
   );
 }
 
-/** A figure thumbnail; hovering it opens a large preview with the caption in the middle of the screen. */
+/** arXiv's HTML leaves stray spaces around inline math ("$x$ ," / "$s$ -channel"); tidy them. */
+const tidyCaption = (c: string) => c.replace(/\$\s+([,.;:)\]-])/g, "$$$1").replace(/([(\[])\s+\$/g, "$1$$");
+
+/**
+ * A figure thumbnail; hovering it opens a large preview with the caption in the middle of the screen.
+ * You can move onto the preview to scroll a long caption; it closes when you leave it (or press Esc).
+ */
 function FigureThumb({ role, figure }: PickedFigure) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const show = () => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setOpen(true), 180);
+    timer.current = setTimeout(() => setOpen(true), open ? 0 : 180);
   };
+  // A short grace period so you can move the mouse from the thumbnail onto the preview.
   const hide = () => {
     clearTimeout(timer.current);
-    setOpen(false);
+    timer.current = setTimeout(() => setOpen(false), 350);
   };
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <>
@@ -208,20 +222,31 @@ function FigureThumb({ role, figure }: PickedFigure) {
       </a>
       {open &&
         createPortal(
-          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-6" aria-hidden>
-            <div className="figure-pop bubble w-[min(880px,94vw)] overflow-hidden rounded-xl border bg-surface">
-              <div className="flex items-center justify-between border-b-[1.5px] border-[var(--ink)] bg-accent-solid px-3 py-1 font-mono text-[11px] text-on-accent">
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-6">
+            <div
+              onMouseEnter={show}
+              onMouseLeave={hide}
+              className="figure-pop bubble pointer-events-auto flex max-h-[calc(100vh-3rem)] w-[min(880px,94vw)] flex-col overflow-hidden rounded-xl border bg-surface"
+            >
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b-[1.5px] border-[var(--ink)] bg-accent-solid px-3 py-1 font-mono text-[11px] text-on-accent">
                 <span>
                   ✦ {figure.label} · {role}
                 </span>
-                {figure.refCount ? <span>referenced {figure.refCount}× in the text</span> : <span>✧</span>}
+                <span className="flex items-center gap-3">
+                  {figure.refCount ? <span>referenced {figure.refCount}× in the text</span> : null}
+                  <button onClick={() => setOpen(false)} aria-label="Close preview" className="hover:opacity-70">
+                    ×
+                  </button>
+                </span>
               </div>
-              {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures */}
-              <img src={figure.imageUrl} alt="" className="max-h-[64vh] w-full bg-white object-contain p-4" />
+              <a href={figure.imageUrl} target="_blank" rel="noreferrer" title="Open full size" className="block min-h-0 shrink bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element -- arXiv-hosted figures */}
+                <img src={figure.imageUrl} alt="" className="mx-auto max-h-[58vh] w-full object-contain p-4" />
+              </a>
               {figure.caption && (
-                <p className="line-clamp-5 border-t-[1.5px] border-[var(--ink)] px-4 py-3 text-xs leading-relaxed text-fg-2">
-                  <span className="font-bold text-accent">{figure.label}.</span> {figure.caption}
-                </p>
+                <div className="min-h-0 shrink-0 basis-auto overflow-y-auto overscroll-contain border-t-[1.5px] border-[var(--ink)] px-4 py-3 text-xs leading-relaxed text-fg-2 [max-height:max(6rem,calc(100vh-58vh-7rem))]">
+                  <span className="font-bold text-accent">{figure.label}.</span> <MathText text={tidyCaption(figure.caption)} />
+                </div>
               )}
             </div>
           </div>,
