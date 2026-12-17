@@ -12,7 +12,7 @@ export function Highlight({ text, keywords }: { text: string; keywords: string[]
     <>
       {parts.map((part, i) =>
         i % 2 === 1 ? (
-          <mark key={i} className="rounded-sm bg-yellow-200/70 px-0.5 text-inherit dark:bg-yellow-500/30">
+          <mark key={i} className="rounded-sm bg-accent-soft px-0.5 font-bold text-accent">
             {part}
           </mark>
         ) : (

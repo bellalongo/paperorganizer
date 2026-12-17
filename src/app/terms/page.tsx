@@ -16,12 +16,12 @@ export const metadata = { title: "Papers by term · Paper Organizer" };
 const SHOW = 60;
 /** Time filters, counted back from the newest paper you've fetched. */
 const RANGES = [
-  { key: "all", label: "All time", days: null },
   { key: "1", label: "Last day", days: 1 },
   { key: "3", label: "Last 3 days", days: 3 },
   { key: "7", label: "Last week", days: 7 },
 ] as const;
 type RangeKey = (typeof RANGES)[number]["key"];
+const DEFAULT_RANGE: RangeKey = "7";
 
 export default function TermsPage(props: PageProps<"/terms">) {
   return (
@@ -42,14 +42,14 @@ async function Results({ searchParams }: PageProps<"/terms">) {
   const kind: TermKind = TERM_KINDS.includes(params.kind as TermKind) ? (params.kind as TermKind) : "term";
   const all = params.show === "all";
   const user = await requireUser();
-  const rangeKey: RangeKey = RANGES.some((r) => r.key === params.since) ? (params.since as RangeKey) : "all";
+  const rangeKey: RangeKey = RANGES.some((r) => r.key === params.since) ? (params.since as RangeKey) : DEFAULT_RANGE;
   const [settings, { hits: allHits, newest }, { keywords }] = await Promise.all([
     getSettings(user.id),
     searchTerm(user.id, q, kind),
     getInterests(user.id),
   ]);
-  const cutoff = (days: number | null) => (days && newest ? new Date(newest.getTime() - days * 86_400_000) : null);
-  const inRange = (days: number | null) => {
+  const cutoff = (days: number) => (newest ? new Date(newest.getTime() - days * 86_400_000) : null);
+  const inRange = (days: number) => {
     const c = cutoff(days);
     return c ? allHits.filter((h) => h.publishedAt >= c) : allHits;
   };
@@ -58,8 +58,8 @@ async function Results({ searchParams }: PageProps<"/terms">) {
   const related = relatedTerms(hits, q);
   const isKeyword = keywords.some((k) => k.toLowerCase() === q.toLowerCase());
   const linkTo = (extra: Record<string, string>) =>
-    `/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(rangeKey !== "all" && { since: rangeKey }), ...extra })}`;
-  const sinceText = (days: number | null) =>
+    `/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(rangeKey !== DEFAULT_RANGE && { since: rangeKey }), ...extra })}`;
+  const sinceText = (days: number) =>
     cutoff(days)?.toLocaleDateString(undefined, { month: "short", day: "numeric" }) ?? "";
   const shown = all ? hits : hits.slice(0, SHOW);
   const read = hits.filter((h) => h.status === "read").length;
@@ -76,7 +76,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
             placeholder="Search a term in your library, e.g. tidal disruption"
             className="flex-1 rounded-md border border-line bg-bg px-4 py-1.5 text-sm"
           />
-          {rangeKey !== "all" && <input type="hidden" name="since" value={rangeKey} />}
+          {rangeKey !== DEFAULT_RANGE && <input type="hidden" name="since" value={rangeKey} />}
           <button className="rounded-md btn-primary px-4 py-1.5 text-sm font-medium">Search</button>
         </form>
 
@@ -87,7 +87,7 @@ async function Results({ searchParams }: PageProps<"/terms">) {
               <h1 className="text-5xl">{q}</h1>
               <p className="mt-1 text-sm text-muted">
                 {hits.length} paper{hits.length === 1 ? "" : "s"} in your library
-                {range.days && ` since ${sinceText(range.days)}`}
+                {` since ${sinceText(range.days)}`}
                 {hits.length > 0 && ` · ${read} read by you`}
                 {kind !== "term" && " · detected from titles and abstracts"}
               </p>
@@ -114,8 +114,8 @@ async function Results({ searchParams }: PageProps<"/terms">) {
             {RANGES.map((r) => (
               <Link
                 key={r.key}
-                href={`/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(r.key !== "all" && { since: r.key }) })}`}
-                title={r.days ? `Submitted since ${sinceText(r.days)} (counting back from your newest paper)` : "Everything in your library"}
+                href={`/terms?${new URLSearchParams({ q, ...(kind !== "term" && { kind }), ...(r.key !== DEFAULT_RANGE && { since: r.key }) })}`}
+                title={`Submitted since ${sinceText(r.days)} (counting back from your newest paper)`}
                 className={`rounded-md px-4 py-1 transition ${
                   r.key === rangeKey ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
                 }`}
@@ -148,8 +148,8 @@ async function Results({ searchParams }: PageProps<"/terms">) {
         </p>
       ) : hits.length === 0 ? (
         <p className="rounded-3xl border border-dashed border-line p-8 text-center text-sm text-muted">
-          {range.days && allHits.length > 0
-            ? `No papers about “${q}” since ${sinceText(range.days)}. Try a longer range; there are ${allHits.length} in all.`
+          {allHits.length > 0
+            ? `No papers about “${q}” since ${sinceText(range.days)}.${rangeKey !== "7" ? " Try a longer range." : ""}`
             : `No papers in your library mention “${q}” yet. Fetch a wider date range to search more papers.`}
         </p>
       ) : (
