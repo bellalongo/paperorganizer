@@ -6,6 +6,7 @@ import { getFeed, getViewCounts, VIEWS, type View } from "@/lib/feed";
 import { addKeyword, removeInterest, toggleCategory } from "./actions";
 import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { requireUser } from "@/lib/session";
+import { getCachedInsights } from "@/lib/insights";
 import { signOut } from "./login/actions";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
@@ -163,6 +164,8 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
   const rest = view === "new" ? papers.filter((p) => p.score === 0) : papers;
   const REST_LIMIT = 100;
   const visibleRest = showAll ? rest : rest.slice(0, REST_LIMIT);
+  // Already-generated figures/digests render immediately; the rest load on demand.
+  const insights = await getCachedInsights([...recommended, ...visibleRest].map((p) => p.id));
 
   return (
     <div className="space-y-6">
@@ -187,7 +190,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
       {recommended.length > 0 && (
         <Section title="Recommended for you" subtitle="Matched your keywords or authors you know">
           {recommended.map((p) => (
-            <PaperCard key={p.id} paper={p} keywords={keywords} />
+            <PaperCard key={p.id} paper={p} keywords={keywords} insights={insights.get(p.id)} recommended />
           ))}
         </Section>
       )}
@@ -198,7 +201,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/">["searchPara
           subtitle={view === "new" && keywords.length === 0 ? "Add keywords to get recommendations" : undefined}
         >
           {visibleRest.map((p) => (
-            <PaperCard key={p.id} paper={p} keywords={keywords} />
+            <PaperCard key={p.id} paper={p} keywords={keywords} insights={insights.get(p.id)} />
           ))}
           {visibleRest.length < rest.length && (
             <Link

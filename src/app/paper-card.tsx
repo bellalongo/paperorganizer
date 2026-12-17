@@ -2,11 +2,24 @@ import Link from "next/link";
 import type { FeedPaper } from "@/lib/feed";
 import type { Reason } from "@/lib/relevance";
 import { setPaperStatus, toggleAuthorFlag, toggleStar } from "./actions";
+import type { PaperInsights as Insights } from "@/db/schema";
 import { Highlight } from "./highlight";
+import { PaperInsights } from "./paper-insights";
 
 const MAX_AUTHORS = 8;
 
-export function PaperCard({ paper, keywords }: { paper: FeedPaper; keywords: string[] }) {
+export function PaperCard({
+  paper,
+  keywords,
+  insights = null,
+  recommended = false,
+}: {
+  paper: FeedPaper;
+  keywords: string[];
+  insights?: Insights | null;
+  /** Recommended papers load figures + AI digest automatically. */
+  recommended?: boolean;
+}) {
   const shown = paper.authors.slice(0, MAX_AUTHORS);
   const hidden = paper.authors.slice(MAX_AUTHORS);
   const isRead = paper.status === "read";
@@ -36,6 +49,8 @@ export function PaperCard({ paper, keywords }: { paper: FeedPaper; keywords: str
             ))}
             {hidden.length > 0 && <span className="text-zinc-400"> +{hidden.length} more</span>}
           </div>
+
+          <PaperInsights paperId={paper.id} initial={insights} auto={recommended} />
 
           <details className="group text-sm">
             <summary className="cursor-pointer list-none text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">

@@ -68,6 +68,36 @@ export const paperAuthors = sqliteTable(
   (t) => [primaryKey({ columns: [t.paperId, t.authorId] })],
 );
 
+export type PaperFigure = {
+  id: string; // LaTeXML id, e.g. "S3.F2"
+  label: string; // "Figure 2"
+  caption: string;
+  imageUrl: string;
+  /** How many times the paper's own text refers to this figure. */
+  refCount: number;
+};
+export type PaperMethods = { approach: string[]; machineLearning: string[]; data: string[] };
+
+/**
+ * Figures (from arXiv's HTML version) and an AI summary, keywords, and methods.
+ * Paper-level, so generated once and shared by every account.
+ */
+export const paperInsights = sqliteTable("paper_insights", {
+  paperId: text("paper_id")
+    .primaryKey()
+    .references(() => papers.id, { onDelete: "cascade" }),
+  /** false when arXiv has no HTML version (figures unavailable, AI used the abstract only). */
+  hasHtml: integer("has_html", { mode: "boolean" }).notNull(),
+  figures: text("figures", { mode: "json" }).$type<PaperFigure[]>().notNull().default([]),
+  summary: text("summary", { mode: "json" }).$type<string[]>(),
+  keywords: text("keywords", { mode: "json" }).$type<string[]>(),
+  methods: text("methods", { mode: "json" }).$type<PaperMethods>(),
+  model: text("model"),
+  /** Why the AI part is missing, if it is (e.g. no API credentials). Retried later. */
+  aiError: text("ai_error"),
+  ...timestamps,
+});
+
 // ---------------------------------------------------------------------------
 // Per-account data.
 // ---------------------------------------------------------------------------
@@ -168,4 +198,5 @@ export type UserPaper = typeof userPapers.$inferSelect;
 export type Author = typeof authors.$inferSelect;
 export type Note = typeof notes.$inferSelect;
 export type Annotation = typeof annotations.$inferSelect;
+export type PaperInsights = typeof paperInsights.$inferSelect;
 export type Interest = typeof interests.$inferSelect;
