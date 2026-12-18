@@ -253,6 +253,8 @@ export const userSettings = sqliteTable("user_settings", {
   mode: text("mode", { enum: APPEARANCE_MODES }).notNull().default("system"),
   theme: text("theme", { enum: THEMES }).notNull().default("twilight"),
   palette: text("palette", { enum: PALETTES }).notNull().default("classic"),
+  /** When you finished or skipped the welcome tour; null = show it. */
+  tutorialSeenAt: integer("tutorial_seen_at", { mode: "timestamp" }),
   ...timestamps,
 });
 

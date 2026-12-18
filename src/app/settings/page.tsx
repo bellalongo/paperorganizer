@@ -37,9 +37,14 @@ async function Settings() {
           Signed in as <span className="text-fg">{user.name || user.email}</span>
           {user.name && <> ({user.email})</>}
         </p>
-        <form action={signOut}>
-          <button className="rounded-md border border-line px-4 py-1.5 text-sm hover:bg-chip">Sign out</button>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/?tour=1" className="rounded-md border border-line px-4 py-1.5 text-sm hover:bg-chip">
+            ✦ Replay the welcome tour
+          </Link>
+          <form action={signOut}>
+            <button className="rounded-md border border-line px-4 py-1.5 text-sm hover:bg-chip">Sign out</button>
+          </form>
+        </div>
       </section>
     </>
   );

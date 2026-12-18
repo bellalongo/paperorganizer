@@ -24,3 +24,13 @@ export async function saveAppearance(changes: Partial<Appearance>) {
     .onConflictDoUpdate({ target: schema.userSettings.userId, set: { ...set, updatedAt: new Date() } });
   revalidatePath("/", "layout");
 }
+
+/** Remember that the welcome tour was finished or skipped. */
+export async function finishTutorial() {
+  const user = await requireUser();
+  const now = new Date();
+  await db
+    .insert(schema.userSettings)
+    .values({ userId: user.id, tutorialSeenAt: now })
+    .onConflictDoUpdate({ target: schema.userSettings.userId, set: { tutorialSeenAt: now, updatedAt: now } });
+}

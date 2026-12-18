@@ -9,11 +9,12 @@ import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { requireUser } from "@/lib/session";
 import { getCachedInsights } from "@/lib/insights";
 import { getLocalDigests } from "@/lib/digests";
-import { getSettings } from "@/lib/settings";
+import { getSettings, needsTutorial } from "@/lib/settings";
 import { AppearanceSync } from "./appearance";
 import { signOut } from "./login/actions";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
+import { Tutorial } from "./tutorial";
 
 const VIEW_LABELS: Record<View, string> = { new: "Inbox", queue: "To read", starred: "Starred", read: "Read", all: "All" };
 const VIEW_HINTS: Record<View, string> = {
@@ -34,7 +35,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 px-5 py-10">
       <Suspense fallback={<div className="h-5" />}>
-        <UserBar />
+        <UserBar searchParams={searchParams} />
       </Suspense>
       <header className="bubble relative z-20 rounded-3xl border bg-surface">
         {/* Title bar of an old terminal window */}
@@ -76,18 +77,21 @@ export default function Home({ searchParams }: PageProps<"/">) {
   );
 }
 
-async function UserBar() {
+async function UserBar({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const user = await requireUser();
-  const [settings, [{ saved }]] = await Promise.all([
+  const replay = (await searchParams).tour === "1";
+  const [settings, [{ saved }], firstVisit] = await Promise.all([
     getSettings(user.id),
     db
       .select({ saved: count() })
       .from(schema.userAuthors)
       .where(and(eq(schema.userAuthors.userId, user.id), eq(schema.userAuthors.flagged, true))),
+    needsTutorial(user.id),
   ]);
   return (
     <div className="-mt-4 flex items-center justify-end gap-3 font-mono text-[11px] text-muted">
       <AppearanceSync settings={settings} />
+      {(firstVisit || replay) && <Tutorial replay={replay} />}
       <Link href="/authors" className="hover:text-fg hover:underline" title="Your saved authors">
         ★ Saved <span className="font-bold text-accent">{saved}</span>
       </Link>

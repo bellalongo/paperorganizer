@@ -13,3 +13,12 @@ export async function getSettings(userId: string): Promise<Appearance> {
   const theme = (THEMES as readonly string[]).includes(row.theme) ? row.theme : DEFAULT_SETTINGS.theme;
   return { mode: row.mode, theme, palette: row.palette };
 }
+
+/** Whether to show the welcome tour (new accounts that haven't finished or skipped it). */
+export async function needsTutorial(userId: string) {
+  const [row] = await db
+    .select({ seen: schema.userSettings.tutorialSeenAt })
+    .from(schema.userSettings)
+    .where(eq(schema.userSettings.userId, userId));
+  return !row?.seen;
+}
