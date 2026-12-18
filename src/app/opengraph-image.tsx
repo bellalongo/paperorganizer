@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 // The preview card shown when someone shares a link to Winnow (texts, Slack, social).
@@ -14,7 +16,14 @@ const stars = [
   [1040, 500, 2], [1130, 160, 2], [150, 300, 2], [1120, 330, 3], [540, 300, 2], [700, 250, 2], [980, 260, 2],
 ];
 
-export default function Image() {
+// The site's fonts: VT323 (pixel) for the name, Space Mono for the tagline. SIL Open Font License, see assets/fonts.
+const fontDir = join(process.cwd(), "assets/fonts");
+
+export default async function Image() {
+  const [vt323, spaceMono] = await Promise.all([
+    readFile(join(fontDir, "VT323-Regular.ttf")),
+    readFile(join(fontDir, "SpaceMono-Regular.ttf")),
+  ]);
   return new ImageResponse(
     (
       <div
@@ -26,6 +35,7 @@ export default function Image() {
           padding: "0 96px",
           background: "linear-gradient(135deg, #281e45 0%, #3f2651 40%, #6e4084 75%, #a45d8f 100%)",
           color: "#fdd5c3",
+          fontFamily: "Space Mono",
           position: "relative",
         }}
       >
@@ -37,12 +47,18 @@ export default function Image() {
         ))}
         <img src={`data:image/svg+xml,${encodeURIComponent(planet)}`} width={300} height={300} alt="" />
         <div style={{ display: "flex", flexDirection: "column", marginLeft: 64 }}>
-          <div style={{ fontSize: 140, fontWeight: 700, letterSpacing: -4, color: "#ffffff", lineHeight: 1 }}>Winnow</div>
-          <div style={{ fontSize: 40, marginTop: 24, color: "#f2a49b" }}>Your daily astro-ph,</div>
-          <div style={{ fontSize: 40, color: "#f2a49b" }}>notes, and annotations.</div>
+          <div style={{ fontFamily: "VT323", fontSize: 220, color: "#ffffff", lineHeight: 0.85 }}>Winnow</div>
+          <div style={{ fontSize: 36, marginTop: 28, color: "#f2a49b" }}>Your daily astro-ph,</div>
+          <div style={{ fontSize: 36, color: "#f2a49b" }}>notes, and annotations.</div>
         </div>
       </div>
     ),
-    size,
+    {
+      ...size,
+      fonts: [
+        { name: "VT323", data: vt323, style: "normal", weight: 400 },
+        { name: "Space Mono", data: spaceMono, style: "normal", weight: 400 },
+      ],
+    },
   );
 }
