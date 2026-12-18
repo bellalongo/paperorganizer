@@ -23,6 +23,7 @@ import {
 import type { NewSelection } from "./pdf-viewer";
 import { BADGE_TONES, type BadgeTone } from "../../status";
 import { MathText } from "../../math-text";
+import { ToggleButton } from "../../toggle-button";
 
 // pdf.js needs the browser, so skip server rendering for the viewer.
 const PdfViewer = dynamic(() => import("./pdf-viewer"), {
@@ -449,11 +450,17 @@ function AuthorsPanel({ authors }: { authors: AuthorConnection[] }) {
 
 function FlagButton({ author }: { author: AuthorConnection }) {
   return (
-    <form action={toggleAuthorFlag.bind(null, author.id)}>
-      <button className="shrink-0 text-xs text-muted hover:text-amber-600" title="Saved authors boost a paper's relevance and are listed under Saved">
-        {author.flagged ? "Unsave" : "Save"}
-      </button>
-    </form>
+    <ToggleButton
+      on={author.flagged}
+      action={toggleAuthorFlag.bind(null, author.id)}
+      className="shrink-0 text-xs hover:text-amber-600"
+      onClass="font-medium text-amber-600"
+      offClass="text-muted"
+      onTitle="Saved authors boost a paper's relevance and are listed under Saved"
+      offTitle="Saved authors boost a paper's relevance and are listed under Saved"
+      onContent="★ Saved"
+      offContent="Save"
+    />
   );
 }
 

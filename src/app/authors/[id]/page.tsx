@@ -15,6 +15,7 @@ import { AuthorNote } from "./author-note";
 import { BADGE_TONES, type BadgeTone } from "../../status";
 import { MathText } from "../../math-text";
 import { termHref, type TermKind } from "@/lib/terms";
+import { ToggleButton } from "../../toggle-button";
 
 export default function AuthorPage(props: PageProps<"/authors/[id]">) {
   return (
@@ -128,16 +129,17 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
               {library.filter((p) => p.read).length} read by you
             </p>
           </div>
-          <form action={toggleAuthorFlag.bind(null, id)}>
-            <button
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                mine?.flagged ? "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200" : "border border-line hover:bg-chip"
-              }`}
-              title="Saved authors are starred everywhere, boost a paper's relevance, and are listed under Saved"
-            >
-              {mine?.flagged ? "★ Saved" : "☆ Save author"}
-            </button>
-          </form>
+          <ToggleButton
+            on={!!mine?.flagged}
+            action={toggleAuthorFlag.bind(null, id)}
+            className="rounded-md px-3 py-1.5 text-sm font-medium"
+            onClass="bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200"
+            offClass="border border-line hover:bg-chip"
+            onTitle="Saved authors are starred everywhere, boost a paper's relevance, and are listed under Saved"
+            offTitle="Saved authors are starred everywhere, boost a paper's relevance, and are listed under Saved"
+            onContent="★ Saved"
+            offContent="☆ Save author"
+          />
         </div>
 
         <Suspense fallback={<p className="text-sm text-faint">Looking up institution and research areas…</p>}>

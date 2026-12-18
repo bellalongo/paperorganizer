@@ -7,6 +7,7 @@ import { getSettings } from "@/lib/settings";
 import { toggleAuthorFlag } from "../actions";
 import { AppearanceSync } from "../appearance";
 import { MathText } from "../math-text";
+import { ToggleButton } from "../toggle-button";
 
 export const metadata = { title: "Saved authors · Winnow" };
 
@@ -105,11 +106,15 @@ async function SavedAuthors() {
                     )}
                     {a.note?.trim() && <p className="line-clamp-2 text-xs italic text-muted">“{a.note.trim()}”</p>}
                   </div>
-                  <form action={toggleAuthorFlag.bind(null, a.id)} className="shrink-0">
-                    <button className="rounded-md border border-line px-2 py-1 text-xs text-muted hover:bg-chip hover:text-fg" title="Remove from saved authors">
-                      Unsave
-                    </button>
-                  </form>
+                  <ToggleButton
+                    on
+                    action={toggleAuthorFlag.bind(null, a.id)}
+                    className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-muted hover:bg-chip hover:text-fg"
+                    onTitle="Remove from saved authors"
+                    offTitle="Save again"
+                    onContent="Unsave"
+                    offContent="Save"
+                  />
                 </li>
               );
             })}

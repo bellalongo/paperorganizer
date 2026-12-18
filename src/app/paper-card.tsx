@@ -9,6 +9,7 @@ import { Highlight } from "./highlight";
 import { PaperInsights } from "./paper-insights";
 import { STATUS } from "./status";
 import { MathText } from "./math-text";
+import { ToggleButton } from "./toggle-button";
 
 const MAX_AUTHORS = 8;
 
@@ -46,17 +47,21 @@ export function PaperCard({
             {(paper.relevance > 0 || rank) && <RelevanceRow paper={paper} rank={rank} />}
 
             <div className="flex items-start gap-2">
-              <form action={toggleStar.bind(null, paper.id)} className="shrink-0">
-                <button
-                  className={`-my-[3px] -ml-1 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full transition hover:scale-110 hover:bg-chip ${
-                    paper.starred ? "text-amber-500" : "text-faint hover:text-amber-400"
-                  }`}
-                  aria-label={paper.starred ? "Unstar" : "Star"}
-                  title={paper.starred ? "Unstar" : "Star"}
-                >
-                  <StarIcon className="h-5 w-5" filled={!!paper.starred} />
-                </button>
-              </form>
+              <div className="shrink-0">
+                <ToggleButton
+                  on={!!paper.starred}
+                  action={toggleStar.bind(null, paper.id)}
+                  className="-my-[3px] -ml-1 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full transition hover:scale-110 hover:bg-chip"
+                  onClass="text-amber-500"
+                  offClass="text-faint hover:text-amber-400"
+                  onLabel="Unstar"
+                  offLabel="Star"
+                  onTitle="Unstar"
+                  offTitle="Star"
+                  onContent={<StarIcon className="h-5 w-5" filled />}
+                  offContent={<StarIcon className="h-5 w-5" />}
+                />
+              </div>
               <h3 className="text-[15px] font-bold leading-snug">
                 <Link href={href} className="hover:underline" title="Open reader">
                   <MathText text={paper.title} renderText={(s) => <Highlight text={s} keywords={keywords} />} />
@@ -121,26 +126,33 @@ export function PaperCard({
         </div>
 
         <div className="flex w-[6.5rem] shrink-0 flex-col items-stretch gap-1.5 text-center">
-          <form action={toggleQueue.bind(null, paper.id)}>
-            <button
-              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${paper.queued ? STATUS.queuedOn : STATUS.queuedOff}`}
-              title={paper.queued ? "Remove from your To read list" : "Add to your To read list"}
-            >
-              {paper.queued ? "✓ To read" : "+ To read"}
-            </button>
-          </form>
-          <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
-            <button
-              className={`w-full rounded-md px-2 py-1 text-xs font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
-            >
-              {isRead ? "✓ Read" : "Mark read"}
-            </button>
-          </form>
-          <form action={setPaperStatus.bind(null, paper.id, paper.status === "skipped" ? "new" : "skipped")}>
-            <button className="w-full px-2 py-1 text-xs text-faint hover:text-fg">
-              {paper.status === "skipped" ? "Unskip" : "Skip"}
-            </button>
-          </form>
+          <ToggleButton
+            on={!!paper.queued}
+            action={toggleQueue.bind(null, paper.id)}
+            className="w-full rounded-md px-2 py-1 text-xs font-medium"
+            onClass={STATUS.queuedOn}
+            offClass={STATUS.queuedOff}
+            onTitle="Remove from your To read list"
+            offTitle="Add to your To read list"
+            onContent="✓ To read"
+            offContent="+ To read"
+          />
+          <ToggleButton
+            on={isRead}
+            action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}
+            className="w-full rounded-md px-2 py-1 text-xs font-medium"
+            onClass={STATUS.readOn}
+            offClass={STATUS.off}
+            onContent="✓ Read"
+            offContent="Mark read"
+          />
+          <ToggleButton
+            on={paper.status === "skipped"}
+            action={setPaperStatus.bind(null, paper.id, paper.status === "skipped" ? "new" : "skipped")}
+            className="w-full px-2 py-1 text-xs text-faint hover:text-fg"
+            onContent="Unskip"
+            offContent="Skip"
+          />
         </div>
       </div>
     </article>

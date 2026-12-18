@@ -11,6 +11,7 @@ import { AppearanceSync } from "../../appearance";
 import { Reader, type AuthorConnection } from "./reader";
 import { STATUS } from "../../status";
 import { MathText, plainTitle } from "../../math-text";
+import { ToggleButton } from "../../toggle-button";
 
 export default function PaperPage(props: PageProps<"/papers/[id]">) {
   return (
@@ -84,31 +85,37 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           <a href={paper.absUrl} target="_blank" rel="noreferrer" className="text-accent hover:underline">
             arXiv
           </a>
-          <form action={toggleStar.bind(null, paper.id)}>
-            <button
-              className={`-my-1 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full  transition hover:scale-110 hover:bg-chip ${
-                state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"
-              }`}
-              aria-label={state?.starred ? "Unstar" : "Star"}
-              title={state?.starred ? "Unstar" : "Star"}
-            >
-              <StarIcon className="h-5 w-5" filled={!!state?.starred} />
-            </button>
-          </form>
-          <form action={toggleQueue.bind(null, paper.id)}>
-            <button
-              className={`rounded-md px-3 py-1 font-medium ${queued ? STATUS.queuedOn : STATUS.queuedOff}`}
-            >
-              {queued ? "✓ To read" : "+ To read"}
-            </button>
-          </form>
-          <form action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}>
-            <button
-              className={`rounded-md px-3 py-1 font-medium ${isRead ? STATUS.readOn : STATUS.off}`}
-            >
-              {isRead ? "✓ Read" : "Mark read"}
-            </button>
-          </form>
+          <ToggleButton
+            on={!!state?.starred}
+            action={toggleStar.bind(null, paper.id)}
+            className="-my-1 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full transition hover:scale-110 hover:bg-chip"
+            onClass="text-amber-500"
+            offClass="text-faint hover:text-amber-400"
+            onLabel="Unstar"
+            offLabel="Star"
+            onTitle="Unstar"
+            offTitle="Star"
+            onContent={<StarIcon className="h-5 w-5" filled />}
+            offContent={<StarIcon className="h-5 w-5" />}
+          />
+          <ToggleButton
+            on={!!queued}
+            action={toggleQueue.bind(null, paper.id)}
+            className="rounded-md px-3 py-1 font-medium"
+            onClass={STATUS.queuedOn}
+            offClass={STATUS.queuedOff}
+            onContent="✓ To read"
+            offContent="+ To read"
+          />
+          <ToggleButton
+            on={isRead}
+            action={setPaperStatus.bind(null, paper.id, isRead ? "new" : "read")}
+            className="rounded-md px-3 py-1 font-medium"
+            onClass={STATUS.readOn}
+            offClass={STATUS.off}
+            onContent="✓ Read"
+            offContent="Mark read"
+          />
         </div>
       </header>
 
