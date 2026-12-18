@@ -44,8 +44,8 @@ export function LoginForm({ note }: { note: string | null }) {
           {pending ? "One moment…" : isSignUp ? "Create account" : "Sign in"}
         </button>
       </form>
-      {note && (
-        <p className={`mt-4 rounded-lg px-3 py-2 text-center text-xs ${isSignUp ? "bg-accent-soft font-medium text-accent" : "text-muted"}`}>
+      {note && isSignUp && (
+        <p className="mt-4 rounded-lg bg-accent-soft px-3 py-2 text-center text-xs font-medium text-accent">
           {note}
         </p>
       )}
