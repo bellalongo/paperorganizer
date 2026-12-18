@@ -1,3 +1,4 @@
+import { BackLink } from "../back-link";
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
@@ -12,9 +13,7 @@ export default function SettingsPage() {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 px-5 py-10">
       <header>
-        <Link href="/" className="text-sm text-muted hover:text-fg">
-          ← Feed
-        </Link>
+        <BackLink className="text-sm text-muted hover:text-fg">← Feed</BackLink>
         <h1 className="mt-2 text-5xl">Settings</h1>
       </header>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>

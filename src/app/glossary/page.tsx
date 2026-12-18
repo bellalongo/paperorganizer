@@ -1,3 +1,4 @@
+import { BackLink } from "../back-link";
 import { Suspense } from "react";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
@@ -17,9 +18,7 @@ export default function GlossaryPage(props: PageProps<"/glossary">) {
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 px-5 py-10">
       <header>
-        <Link href="/" className="text-sm text-muted hover:text-fg">
-          ← Feed
-        </Link>
+        <BackLink className="text-sm text-muted hover:text-fg">← Feed</BackLink>
         <h1 className="mt-2 text-5xl">Glossary</h1>
       </header>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>

@@ -4,13 +4,14 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { getFeed, getViewCounts, inboxSince, VIEWS, type View } from "@/lib/feed";
 import { RANGES, isRange, type Range } from "@/lib/ranges";
-import { addKeyword, removeInterest, toggleCategory } from "./actions";
+import { addKeyword, removeInterest } from "./actions";
 import { ASTRO_CATEGORIES } from "@/lib/astro";
 import { requireUser } from "@/lib/session";
 import { getCachedInsights } from "@/lib/insights";
 import { getLocalDigests } from "@/lib/digests";
 import { getSettings, needsTutorial } from "@/lib/settings";
 import { AppearanceSync } from "./appearance";
+import { SubfieldChips } from "./subfield-chips";
 import { signOut } from "./login/actions";
 import { FetchButton } from "./fetch-button";
 import { PaperCard } from "./paper-card";
@@ -162,28 +163,10 @@ async function Interests() {
           <p className="text-sm font-bold text-muted">
             astro-ph subfields
           </p>
-          <ul className="mt-1.5 flex flex-wrap gap-1.5">
-            {ASTRO_CATEGORIES.map((c) => {
-              const on = selected.has(c.code);
-              return (
-                <li key={c.code}>
-                  <form action={toggleCategory.bind(null, c.code)}>
-                    <button
-                      aria-pressed={on}
-                      className={`rounded-md border px-3 py-0.5 ${
-                        on
-                          ? "btn-primary border-transparent"
-                          : "border-line bg-surface text-fg-2 hover:border-faint"
-                      }`}
-                      title={c.code}
-                    >
-                      <span className="font-mono text-xs opacity-60">{c.code.replace("astro-ph.", "")}</span> {c.label}
-                    </button>
-                  </form>
-                </li>
-              );
-            })}
-          </ul>
+          <SubfieldChips
+            categories={ASTRO_CATEGORIES.map(({ code, label }) => ({ code, label }))}
+            selected={[...selected]}
+          />
         </div>
 
         <div>

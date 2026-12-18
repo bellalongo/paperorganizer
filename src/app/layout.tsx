@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Space_Mono, VT323 } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { paletteCss } from "@/lib/palettes";
 import { THEMES } from "@/db/schema";
 import { Starfield } from "./starfield";
+import { NavTracker } from "./back-link";
 
 // Retro terminal type: Space Mono for all text, VT323 (pixel) for headings.
 const spaceMono = Space_Mono({
@@ -61,6 +63,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="relative isolate flex min-h-full flex-col">
         <Starfield />
+        <Suspense>
+          <NavTracker />
+        </Suspense>
         {children}
       </body>
     </html>

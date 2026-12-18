@@ -1,6 +1,6 @@
+import { BackLink } from "../../back-link";
 import { Suspense } from "react";
 import { StarIcon } from "../../icons";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
@@ -70,9 +70,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
     <>
       <AppearanceSync settings={settings} />
       <header className="flex items-start gap-4 border-b border-line bg-surface px-5 py-3">
-        <Link href="/" className="mt-0.5 text-sm text-muted hover:text-fg">
-          ← Feed
-        </Link>
+        <BackLink className="mt-0.5 text-sm text-muted hover:text-fg">← Feed</BackLink>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-sans text-base font-bold" title={plainTitle(paper.title)}>
             <MathText text={paper.title} />
