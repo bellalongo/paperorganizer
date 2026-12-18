@@ -321,63 +321,57 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
                   </div>
                 )}
 
-                {e.annotated && (
+                {e.note && (
+                  <div className="whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
+                    <span className="mb-1 block font-mono text-[11px] font-bold text-faint">Notes</span>
+                    <Highlight text={e.note.body} keywords={highlightTerms} />
+                  </div>
+                )}
+
+                {e.items.length > 0 && (
                   // Collapsed unless you're searching (so matches show) or chose "Expand all".
                   // The key makes the toggle reset when that choice changes.
                   <details key={`${expand}-${q}`} open={expand || !!q} className="group">
                     <summary className="cursor-pointer list-none text-xs text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
                       <span className="inline-block w-3 transition-transform group-open:rotate-90">▸</span>
-                      {highlights.length} highlight
-                      {highlights.length === 1 ? "" : "s"}
+                      {highlights.length > 0 && `${highlights.length} highlight${highlights.length === 1 ? "" : "s"}`}
                       {comments > 0 && ` · ${comments} comment${comments === 1 ? "" : "s"}`}
-                      {stickies > 0 && ` · ${stickies} sticky note${stickies === 1 ? "" : "s"}`}
-                      {e.note && " · notes"}
+                      {stickies > 0 &&
+                        `${highlights.length > 0 ? " · " : ""}${stickies} sticky note${stickies === 1 ? "" : "s"}`}
                     </summary>
-                    <div className="space-y-2 pt-2">
-                      {e.note && (
-                        <div className="whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
-                          <span className="mb-1 block font-mono text-[11px] font-bold text-faint">Notes</span>
-                          <Highlight text={e.note.body} keywords={highlightTerms} />
-                        </div>
-                      )}
-
-                      {e.items.length > 0 && (
-                        <ul className="space-y-2 pt-1">
-                          {e.items.map((a) => (
-                            <li key={a.id} className="border-l-4 pl-3 text-sm" style={{ borderLeftColor: hl(a.color) }}>
-                              <Link
-                                href={`/papers/${encodeURIComponent(p.id)}?a=${a.id}`}
-                                className="block hover:opacity-80"
-                              >
-                                {a.kind === "sticky" ? (
-                                  <span className="flex items-center gap-1.5 text-xs text-muted">
-                                    <StickyIcon className="h-3.5 w-3.5" fill={hl(a.color)} /> Sticky note
-                                  </span>
-                                ) : (
-                                  <span className="italic text-fg-2">
-                                    “
-                                    <Highlight text={a.quote ?? ""} keywords={highlightTerms} />”
-                                  </span>
-                                )}
-                                <span className="ml-2 text-xs text-faint">p. {a.page}</span>
-                              </Link>
-                              {a.comment && (
-                                <p className="mt-1 flex gap-1.5 whitespace-pre-wrap text-fg">
-                                  {a.kind === "highlight" && (
-                                    <CommentIcon
-                                      className="mt-0.5 h-4 w-4 shrink-0 text-muted"
-                                      fill={hl(a.color, 0.6)}
-                                    />
-                                  )}
-                                  <span>
-                                    <Highlight text={a.comment} keywords={highlightTerms} />
-                                  </span>
-                                </p>
+                    <div className="pt-2">
+                      <ul className="space-y-2">
+                        {e.items.map((a) => (
+                          <li key={a.id} className="border-l-4 pl-3 text-sm" style={{ borderLeftColor: hl(a.color) }}>
+                            <Link
+                              href={`/papers/${encodeURIComponent(p.id)}?a=${a.id}`}
+                              className="block hover:opacity-80"
+                            >
+                              {a.kind === "sticky" ? (
+                                <span className="flex items-center gap-1.5 text-xs text-muted">
+                                  <StickyIcon className="h-3.5 w-3.5" fill={hl(a.color)} /> Sticky note
+                                </span>
+                              ) : (
+                                <span className="italic text-fg-2">
+                                  “
+                                  <Highlight text={a.quote ?? ""} keywords={highlightTerms} />”
+                                </span>
                               )}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                              <span className="ml-2 text-xs text-faint">p. {a.page}</span>
+                            </Link>
+                            {a.comment && (
+                              <p className="mt-1 flex gap-1.5 whitespace-pre-wrap text-fg">
+                                {a.kind === "highlight" && (
+                                  <CommentIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted" fill={hl(a.color, 0.6)} />
+                                )}
+                                <span>
+                                  <Highlight text={a.comment} keywords={highlightTerms} />
+                                </span>
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   </details>
                 )}
