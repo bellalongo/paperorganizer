@@ -59,6 +59,8 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
   const sort: Sort = one(params.sort) in SORTS ? (one(params.sort) as Sort) : "recent";
   const filter: Filter = one(params.filter) in FILTERS ? (one(params.filter) as Filter) : "all";
   const q = one(params.q).trim().slice(0, 100);
+  /** Show every paper's highlights and notes, not just the paper list. */
+  const expand = one(params.expand) === "1";
   const user = await requireUser();
 
   const [states, annotations, notes, settings, { keywords: interests }] = await Promise.all([
@@ -76,7 +78,8 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
   const annsByPaper = new Map<string, typeof annotations>();
   for (const a of annotations) annsByPaper.set(a.paperId, [...(annsByPaper.get(a.paperId) ?? []), a]);
   // Within a paper: reading order (page, then position on the page).
-  for (const list of annsByPaper.values()) list.sort((a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0));
+  for (const list of annsByPaper.values())
+    list.sort((a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0));
 
   const ids = [...new Set([...stateByPaper.keys(), ...annsByPaper.keys(), ...noteByPaper.keys()])];
   if (ids.length === 0) {
@@ -126,7 +129,10 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
 
   // Keywords relevant to you across your papers: your own keywords, and key terms that keep coming up.
   const yourCounts = interests
-    .map((k) => ({ term: k, count: all.filter((e) => e.yours.includes(k)).length }))
+    .map((k) => ({
+      term: k,
+      count: all.filter((e) => e.yours.includes(k)).length,
+    }))
     .sort((a, b) => b.count - a.count || a.term.localeCompare(b.term));
   const termCounts = new Map<string, number>();
   for (const e of all) for (const t of e.terms) termCounts.set(t, (termCounts.get(t) ?? 0) + 1);
@@ -153,10 +159,11 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
   };
   shown.sort(compare[sort]);
 
-  const href = (change: { sort?: Sort; filter?: Filter; q?: string }) => {
-    const next = { sort, filter, q, ...change };
+  const href = (change: { sort?: Sort; filter?: Filter; q?: string; expand?: boolean }) => {
+    const next = { sort, filter, q, expand, ...change };
     const sp = new URLSearchParams({
       ...(next.q && { q: next.q }),
+      ...(next.expand && { expand: "1" }),
       ...(next.filter !== "all" && { filter: next.filter }),
       ...(next.sort !== "recent" && { sort: next.sort }),
     });
@@ -173,6 +180,7 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
         <form action="/papers" className="flex gap-2">
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
           {sort !== "recent" && <input type="hidden" name="sort" value={sort} />}
+          {expand && <input type="hidden" name="expand" value="1" />}
           <input
             name="q"
             defaultValue={q}
@@ -191,12 +199,23 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
           <p className="font-mono text-[11px] font-bold text-accent">Your keywords</p>
           {yourCounts.length === 0 ? (
             <p className="text-xs text-faint">
-              None yet. Add keywords under <Link href="/" className="underline">Your interests</Link> on the feed.
+              None yet. Add keywords under{" "}
+              <Link href="/" className="underline">
+                Your interests
+              </Link>{" "}
+              on the feed.
             </p>
           ) : (
             <div className="flex flex-wrap gap-1">
               {yourCounts.map(({ term, count }) => (
-                <TermChip key={term} term={term} count={count} href={href({ q: isQ(term) ? "" : term })} active={isQ(term)} mine />
+                <TermChip
+                  key={term}
+                  term={term}
+                  count={count}
+                  href={href({ q: isQ(term) ? "" : term })}
+                  active={isQ(term)}
+                  mine
+                />
               ))}
             </div>
           )}
@@ -205,7 +224,13 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
               <p className="pt-1 font-mono text-[11px] font-bold text-accent">Recurring in your papers</p>
               <div className="flex flex-wrap gap-1">
                 {recurring.map(([term, count]) => (
-                  <TermChip key={term} term={term} count={count} href={href({ q: isQ(term) ? "" : term })} active={isQ(term)} />
+                  <TermChip
+                    key={term}
+                    term={term}
+                    count={count}
+                    href={href({ q: isQ(term) ? "" : term })}
+                    active={isQ(term)}
+                  />
                 ))}
               </div>
             </>
@@ -220,7 +245,9 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
               key={f}
               href={href({ filter: f })}
               className={`rounded-md px-3 py-1 transition ${
-                f === filter ? "bg-surface font-medium text-fg shadow-sm" : "text-muted hover:bg-surface/60 hover:text-fg"
+                f === filter
+                  ? "bg-surface font-medium text-fg shadow-sm"
+                  : "text-muted hover:bg-surface/60 hover:text-fg"
               }`}
             >
               {FILTERS[f]} <span className="text-faint">{all.filter(matchesFilter[f]).length}</span>
@@ -243,8 +270,10 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
 
       <p className="font-mono text-[11px] text-muted">
         {shown.length} paper{shown.length === 1 ? "" : "s"}
-        {q && <> matching “{q}”</>} ·{" "}
-        {shown.reduce((n, e) => n + e.items.length, 0)} annotations
+        {q && <> matching “{q}”</>} · {shown.reduce((n, e) => n + e.items.length, 0)} annotations ·{" "}
+        <Link href={href({ expand: !expand })} className="text-accent hover:underline">
+          {expand ? "Collapse all highlights" : "Expand all highlights"}
+        </Link>
       </p>
 
       {shown.length === 0 ? (
@@ -266,10 +295,18 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
                   {e.queued && <Badge tone="queued">To read</Badge>}
                   {e.starred && <Badge>★ Starred</Badge>}
                   <span className="text-faint">
-                    {p.id} · {p.publishedAt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                    {p.id} ·{" "}
+                    {p.publishedAt.toLocaleDateString(undefined, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
                   </span>
                 </div>
-                <Link href={`/papers/${encodeURIComponent(p.id)}`} className="block text-[15px] font-bold leading-snug hover:underline">
+                <Link
+                  href={`/papers/${encodeURIComponent(p.id)}`}
+                  className="block text-[15px] font-bold leading-snug hover:underline"
+                >
                   <MathText text={p.title} renderText={(s) => <Highlight text={s} keywords={highlightTerms} />} />
                 </Link>
 
@@ -285,48 +322,64 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
                 )}
 
                 {e.annotated && (
-                  <p className="text-xs text-muted">
-                    {highlights.length} highlight{highlights.length === 1 ? "" : "s"}
-                    {comments > 0 && ` · ${comments} comment${comments === 1 ? "" : "s"}`}
-                    {stickies > 0 && ` · ${stickies} sticky note${stickies === 1 ? "" : "s"}`}
-                    {e.note && " · notes"}
-                  </p>
-                )}
+                  // Collapsed unless you're searching (so matches show) or chose "Expand all".
+                  // The key makes the toggle reset when that choice changes.
+                  <details key={`${expand}-${q}`} open={expand || !!q} className="group">
+                    <summary className="cursor-pointer list-none text-xs text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+                      <span className="inline-block w-3 transition-transform group-open:rotate-90">▸</span>
+                      {highlights.length} highlight
+                      {highlights.length === 1 ? "" : "s"}
+                      {comments > 0 && ` · ${comments} comment${comments === 1 ? "" : "s"}`}
+                      {stickies > 0 && ` · ${stickies} sticky note${stickies === 1 ? "" : "s"}`}
+                      {e.note && " · notes"}
+                    </summary>
+                    <div className="space-y-2 pt-2">
+                      {e.note && (
+                        <div className="whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
+                          <span className="mb-1 block font-mono text-[11px] font-bold text-faint">Notes</span>
+                          <Highlight text={e.note.body} keywords={highlightTerms} />
+                        </div>
+                      )}
 
-                {e.note && (
-                  <div className="whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
-                    <span className="mb-1 block font-mono text-[11px] font-bold text-faint">Notes</span>
-                    <Highlight text={e.note.body} keywords={highlightTerms} />
-                  </div>
-                )}
-
-                {e.items.length > 0 && (
-                  <ul className="space-y-2 pt-1">
-                    {e.items.map((a) => (
-                      <li key={a.id} className="border-l-4 pl-3 text-sm" style={{ borderLeftColor: hl(a.color) }}>
-                        <Link href={`/papers/${encodeURIComponent(p.id)}?a=${a.id}`} className="block hover:opacity-80">
-                          {a.kind === "sticky" ? (
-                            <span className="flex items-center gap-1.5 text-xs text-muted">
-                              <StickyIcon className="h-3.5 w-3.5" fill={hl(a.color)} /> Sticky note
-                            </span>
-                          ) : (
-                            <span className="italic text-fg-2">
-                              “<Highlight text={a.quote ?? ""} keywords={highlightTerms} />”
-                            </span>
-                          )}
-                          <span className="ml-2 text-xs text-faint">p. {a.page}</span>
-                        </Link>
-                        {a.comment && (
-                          <p className="mt-1 flex gap-1.5 whitespace-pre-wrap text-fg">
-                            {a.kind === "highlight" && <CommentIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted" fill={hl(a.color, 0.6)} />}
-                            <span>
-                              <Highlight text={a.comment} keywords={highlightTerms} />
-                            </span>
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                      {e.items.length > 0 && (
+                        <ul className="space-y-2 pt-1">
+                          {e.items.map((a) => (
+                            <li key={a.id} className="border-l-4 pl-3 text-sm" style={{ borderLeftColor: hl(a.color) }}>
+                              <Link
+                                href={`/papers/${encodeURIComponent(p.id)}?a=${a.id}`}
+                                className="block hover:opacity-80"
+                              >
+                                {a.kind === "sticky" ? (
+                                  <span className="flex items-center gap-1.5 text-xs text-muted">
+                                    <StickyIcon className="h-3.5 w-3.5" fill={hl(a.color)} /> Sticky note
+                                  </span>
+                                ) : (
+                                  <span className="italic text-fg-2">
+                                    “
+                                    <Highlight text={a.quote ?? ""} keywords={highlightTerms} />”
+                                  </span>
+                                )}
+                                <span className="ml-2 text-xs text-faint">p. {a.page}</span>
+                              </Link>
+                              {a.comment && (
+                                <p className="mt-1 flex gap-1.5 whitespace-pre-wrap text-fg">
+                                  {a.kind === "highlight" && (
+                                    <CommentIcon
+                                      className="mt-0.5 h-4 w-4 shrink-0 text-muted"
+                                      fill={hl(a.color, 0.6)}
+                                    />
+                                  )}
+                                  <span>
+                                    <Highlight text={a.comment} keywords={highlightTerms} />
+                                  </span>
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </details>
                 )}
               </li>
             );
