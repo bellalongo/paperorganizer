@@ -113,7 +113,6 @@ async function UserBar({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <Link href="/settings" className="hover:text-fg hover:underline">
         Settings
       </Link>
-      <span>{user.name || user.email}</span>
       <form action={signOut}>
         <button className="hover:text-fg hover:underline">Sign out</button>
       </form>

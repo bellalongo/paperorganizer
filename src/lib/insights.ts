@@ -113,6 +113,8 @@ type SummarizeResult =
   | { ok: false; error: string };
 
 async function summarize(paper: schema.Paper, fullText: string | null): Promise<SummarizeResult> {
+  // Off unless you opt in: the app makes no Claude API calls by default.
+  if (process.env.WINNOW_AI !== "on") return { ok: false, error: "ai-off" };
   let client: Anthropic;
   try {
     client = new Anthropic();

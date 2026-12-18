@@ -130,7 +130,7 @@ export function PaperInsights({ paperId, initial, local, auto }: Props) {
             {local.keySentences.join(" ")}
             <span
               className="ml-1 text-[11px] text-muted"
-              title="Picked from the abstract, no AI. Add Claude API credentials for a 5-sentence summary of the full paper (see README)."
+              title="Picked from the paper itself, no AI"
             >
               (from the abstract)
             </span>

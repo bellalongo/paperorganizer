@@ -136,7 +136,7 @@ async function Glossary({ searchParams }: PageProps<"/glossary">) {
                             </p>
                           ) : (
                             !d.expansion && (
-                              <p className="italic text-muted">The paper doesn&apos;t define it. Open the paper to write a definition.</p>
+                              <p className="italic text-muted">No definition yet. Open the paper to write one.</p>
                             )
                           )}
                           {d.context && (

@@ -77,6 +77,8 @@ export function Reader({
   const [tab, setTab] = useState<"notes" | "terms" | "authors">("notes");
   const [terms, setTerms] = useState(initialTerms);
   const [findingTerm, setFindingTerm] = useState<string | null>(null);
+  /** A term you just saved: its definition box opens so you can type one. */
+  const [newTermId, setNewTermId] = useState<number | null>(null);
 
   const handleSaveTerm = useCallback(
     async (term: string, definition: Promise<FoundDefinition | null>) => {
@@ -87,6 +89,7 @@ export function Reader({
         const found = await definition;
         const row = await saveTerm({ paperId, term, found });
         setTerms((prev) => [row, ...prev.filter((t) => t.id !== row.id)]);
+        if (!row.definition) setNewTermId(row.id);
       } catch {
         setError("Couldn't save that term. Are you still signed in?");
       } finally {
@@ -155,7 +158,7 @@ export function Reader({
   const linked = authors.filter((a) => a.papers.length > 0).length;
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)]">
       <div className="min-h-[70vh] lg:min-h-0">
         <PdfViewer
           url={pdfUrl}
@@ -217,6 +220,7 @@ export function Reader({
         ) : tab === "terms" ? (
           <TermsPanel
             terms={terms}
+            newTermId={newTermId}
             finding={findingTerm}
             error={error}
             onUpdate={async (id, definition) => {
@@ -239,12 +243,14 @@ export function Reader({
 /** Key terms saved from this paper, with their definitions (editable). */
 function TermsPanel({
   terms,
+  newTermId,
   finding,
   error,
   onUpdate,
   onDelete,
 }: {
   terms: SavedTerm[];
+  newTermId: number | null;
   finding: string | null;
   error: string | null;
   onUpdate: (id: number, definition: string) => void;
@@ -261,26 +267,42 @@ function TermsPanel({
       {error && <p className="text-xs text-red-600">{error}</p>}
       {finding && (
         <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">
-          Finding where the paper defines <b className="text-fg">{finding}</b>…
+          Saving <b className="text-fg">{finding}</b>…
         </p>
       )}
       {terms.length === 0 && !finding && (
         <p className="rounded-lg border border-dashed border-line p-4 text-center text-xs text-muted">
-          Select a word or phrase in the PDF and click <b className="text-accent">✦ Key term</b> to save it with its definition from
-          the paper.
+          Select a word or phrase in the PDF and click <b className="text-accent">✦ Key term</b> to save it and write your own
+          definition.
         </p>
       )}
       <ul className="space-y-2">
         {terms.map((t) => (
-          <TermItem key={t.id} term={t} onUpdate={(d) => onUpdate(t.id, d)} onDelete={() => onDelete(t.id)} />
+          <TermItem
+            key={t.id}
+            term={t}
+            startEditing={t.id === newTermId && !t.definition}
+            onUpdate={(d) => onUpdate(t.id, d)}
+            onDelete={() => onDelete(t.id)}
+          />
         ))}
       </ul>
     </div>
   );
 }
 
-function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: (d: string) => void; onDelete: () => void }) {
-  const [editing, setEditing] = useState(false);
+function TermItem({
+  term: t,
+  startEditing,
+  onUpdate,
+  onDelete,
+}: {
+  term: SavedTerm;
+  startEditing: boolean;
+  onUpdate: (d: string) => void;
+  onDelete: () => void;
+}) {
+  const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(t.definition ?? "");
   const goToPage = () =>
     document.querySelector(`[data-page="${t.page}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -312,7 +334,7 @@ function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: 
             rows={3}
             autoFocus
             className="w-full rounded-md border border-line bg-bg p-2 text-xs leading-relaxed"
-            placeholder="Your definition"
+            placeholder={`What does “${t.term}” mean?`}
           />
           <button
             onClick={() => {
@@ -327,11 +349,11 @@ function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: 
       ) : t.definition ? (
         <div className="mt-1.5">
           <p className="text-xs leading-relaxed text-fg">{t.definition}</p>
-          {t.source && <p className="mt-0.5 text-[10px] text-muted">{SOURCE_LABEL[t.source]}</p>}
+          {t.source && t.source !== "you" && <p className="mt-0.5 text-[10px] text-muted">{SOURCE_LABEL[t.source]}</p>}
         </div>
       ) : (
         !t.expansion && (
-          <p className="mt-1 text-xs italic text-muted">The paper doesn&apos;t define it. Click Edit to write a definition.</p>
+          <p className="mt-1 text-xs italic text-muted">No definition yet. Click Edit to write one.</p>
         )
       )}
       {t.context && (

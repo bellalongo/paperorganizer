@@ -6,8 +6,6 @@ import { db, schema } from "@/db";
 import { ANNOTATION_KINDS, HIGHLIGHT_COLORS, type AnnotationKind, type AnnotationRect, type HighlightColor } from "@/db/schema";
 import type { FoundDefinition } from "@/lib/define";
 import { requireUser } from "@/lib/session";
-import { uatDefinition } from "@/lib/uat-define";
-import { wikiDefinition } from "@/lib/wiki-define";
 
 const isColor = (c: unknown): c is HighlightColor => HIGHLIGHT_COLORS.includes(c as HighlightColor);
 const frac = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= -0.01 && n <= 1.01;
@@ -92,9 +90,8 @@ export async function savePaperNote(paperId: string, body: string) {
 }
 
 /**
- * Save a key term from this paper. The browser sends what it found in the PDF (the paper's own
- * definition if it gives one, what an acronym stands for, and the sentence); if the paper doesn't
- * define it, use the Unified Astronomy Thesaurus definition, then Wikipedia's (astronomy articles only). Saving a term again keeps your edits.
+ * Save a key term from this paper, with what the browser found in the PDF: what an acronym stands
+ * for and the sentence that uses it. You write the definition. Saving it again keeps yours.
  */
 export async function saveTerm(input: { paperId: string; term: string; found: FoundDefinition | null }) {
   const user = await requireUser();
@@ -106,17 +103,6 @@ export async function saveTerm(input: { paperId: string; term: string; found: Fo
   const expansion = str(f?.expansion, 200);
   const context = str(f?.context, 1_000);
   const page = Number.isInteger(f?.page) && f!.page > 0 ? f!.page : null;
-  let definition = str(f?.definition, 1_000);
-  let source: "paper" | "uat" | "wikipedia" | null = definition ? "paper" : null;
-  if (!definition) {
-    definition = uatDefinition(term) ?? (expansion ? uatDefinition(expansion) : null);
-    if (definition) source = "uat";
-  }
-  if (!definition) {
-    definition = await wikiDefinition(expansion, term);
-    if (definition) source = "wikipedia";
-  }
-
   const existing = await db
     .select()
     .from(schema.savedTerms)
@@ -124,14 +110,12 @@ export async function saveTerm(input: { paperId: string; term: string; found: Fo
   const same = existing.find((t) => t.term.toLowerCase() === term.toLowerCase());
   let row: typeof schema.savedTerms.$inferSelect;
   if (same) {
-    const keepYours = same.source === "you" && same.definition;
     [row] = await db
       .update(schema.savedTerms)
       .set({
         expansion: same.expansion ?? expansion,
         context: same.context ?? context,
         page: same.page ?? page,
-        ...(!keepYours && { definition, source }),
         updatedAt: new Date(),
       })
       .where(eq(schema.savedTerms.id, same.id))
@@ -139,7 +123,7 @@ export async function saveTerm(input: { paperId: string; term: string; found: Fo
   } else {
     [row] = await db
       .insert(schema.savedTerms)
-      .values({ userId: user.id, paperId, term, expansion, definition, source, context, page })
+      .values({ userId: user.id, paperId, term, expansion, context, page })
       .returning();
   }
   revalidatePath("/glossary");

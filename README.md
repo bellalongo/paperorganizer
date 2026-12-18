@@ -27,11 +27,11 @@ Every card shows **key terms**, **methods / ML / data**, the paper's **first, mo
 - Key points: the abstract's most informative sentences
 - Figures: from arXiv's HTML version of the paper
 
-**Optional upgrade:** with Claude API credentials, each paper instead gets a 5-sentence summary of the *full text* plus Claude's keywords and methods (`claude-opus-5-5`). Either:
+**Optional upgrade (off by default; the app makes no AI calls unless you turn it on):** with Claude API credentials, each paper instead gets a 5-sentence summary of the *full text* plus Claude's keywords and methods (`claude-opus-5-5`). Put both of these in `.env.local`:
 
 ```bash
-ant auth login                 # browser sign-in to the Claude Console (brew install anthropics/tap/ant)
-# or put ANTHROPIC_API_KEY=... in .env.local
+WINNOW_AI=on
+ANTHROPIC_API_KEY=...          # or sign in with `ant auth login` instead
 ```
 
 Then restart `npm run dev`. Each paper is summarized once (about $0.06 to $0.12 with the full text) and cached for every account.
@@ -47,7 +47,7 @@ Pick a range (Today, Last 3 days, Last week) and click **Fetch papers**. By defa
 - **Reader**: click a title. Select text to highlight or comment (comment markers sit in the margin), use **Sticky note** to pin a note anywhere on a page (drag to move, drag its corner to resize), and open the **Authors** tab to see other papers by these authors that you've read, starred, queued, or annotated.
 - **Author pages**: click any author name. Shows their institution and research areas (from [OpenAlex](https://openalex.org), matched by name; only the name is sent), themes in their papers, your private note on them, your annotations on their papers, their first-author vs co-authored papers, and their latest arXiv papers.
 - **Key terms**: click a key term, method, or software name on any paper (or use **Search terms** in the top bar) to see every paper in your library about it from the last day, last 3 days, or last week (the default), ranked by how central the term is, with the term highlighted in your theme color and the terms that often come with it. Papers you've saved (read, starred, queued, or annotated) that are older than the range are listed below under **From your papers**. One click adds it to your keywords.
-- **Glossary**: in the reader, select a word or phrase and click **✦ Key term**. You get what an acronym stands for (spelled out in the paper), a short definition (the paper's own if it gives one, otherwise the Unified Astronomy Thesaurus or Wikipedia's astronomy article), and the sentence where the paper uses it. Edit or delete any of them in the reader's **Key terms** tab; see all of them, searchable, under **Glossary** in the top bar.
+- **Glossary**: in the reader, select a word or phrase and click **✦ Key term**, then type your definition. It's saved with what an acronym stands for (spelled out from the paper, e.g. CSM → circumstellar material) and the sentence where the paper uses it, all found in the PDF on your computer. Edit or delete terms in the reader's **Key terms** tab; see all of them, searchable, under **Glossary** in the top bar.
 - **How key terms are picked**: astronomy concepts from the [Unified Astronomy Thesaurus](https://astrothesaurus.org) and named objects (NGC 628, SN 1987A, GJ 3470 b…) that are central to the paper but not common across your library; vague words are filtered out. When a paper's full text has been downloaded from arXiv (it is when its figures load), key terms and methods come from the whole paper, not just the abstract.
 - **Saved authors**: press **☆ Save author** on an author page (or **Save** in the reader's Authors tab). **★ Saved** in the top bar lists them all with their institution, papers in your library, latest paper, and your note.
 - **My papers**: every paper you've annotated, noted, starred, queued, or read, with your highlights, comments, and notes. Filter (Annotated / To read / Read / Starred), sort, and search across titles, abstracts, highlights, comments, and notes. **Your keywords** shows how many of your papers mention each of your keywords, plus key terms that keep coming up; each paper lists its relevant keywords. Click any of them to filter.
@@ -121,9 +121,9 @@ Locally the app keeps everything in `data/papers.db`. To put it online for other
    - `BETTER_AUTH_URL`: the site's address, e.g. `https://winnow.vercel.app`
    - `CRON_SECRET`: another random value; it protects `/api/sync`
    - `ALLOWED_SIGNUPS` (optional): who may create an account: `.edu` (any university email), `@uni.edu` (one university), or single addresses, comma-separated. Leave it out to let anyone sign up.
-   - `ANTHROPIC_API_KEY` (optional): AI summaries, billed to that key for every user. Without it everyone gets the free summaries.
+   - Leave out `WINNOW_AI` and `ANTHROPIC_API_KEY`: everyone gets the free summaries and no AI is used. (Setting both turns on AI summaries for every user, billed to that key.)
 3. Deploy. The build applies database migrations (`vercel-build`), `vercel.json` runs the app in US East next to the database, and a daily job fetches new papers at 03:00 UTC. Every `git push` redeploys.
 
 ## Credits
 
-Key terms use the [Unified Astronomy Thesaurus](https://github.com/astrothesaurus/UAT) (concept names and alternate labels, in `src/lib/data/uat-terms.json`), licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Glossary definitions can come from Wikipedia ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), labelled as such. Color themes are built from Grant Tremblay's [Paranal colormaps](https://github.com/granttremblay/Paranal_Colormaps).
+Key terms use the [Unified Astronomy Thesaurus](https://github.com/astrothesaurus/UAT) (concept names and alternate labels, in `src/lib/data/uat-terms.json`), licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Color themes are built from Grant Tremblay's [Paranal colormaps](https://github.com/granttremblay/Paranal_Colormaps).

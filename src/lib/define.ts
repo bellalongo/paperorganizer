@@ -36,11 +36,35 @@ export function tidyPdfText(s: string) {
     .trim();
 }
 
+/**
+ * Headings that end up glued to the next sentence in PDF text: "…Kyoto, Japan ABSTRACT Prior to…",
+ * "…(1668) 1. INTRODUCTION Some…", "I. INTRODUCTION The…", "1 Introduction Dark photons…".
+ */
+const HEADING = new RegExp(
+  [
+    String.raw`\b(?:ABSTRACT|Abstract)\s*[:.—-]?\s+`,
+    // Numbered all-caps section headings ("3. METHODS: TRANSIT IDENTIFICATION, FITS, AND SIGNIFICANCE").
+    String.raw`(?:^|\s)(?:\d+(?:\.\d+)*\.?|[IVX]+\.)\s+[A-Z][A-Z0-9&:,'’ -]*[A-Z]\s+(?=\p{Lu}\p{Ll})`,
+    // A heading left at the start of a sentence once its number was split off ("INTRODUCTION Some…").
+    String.raw`^(?:[A-Z&:,'’-]+\s+){0,5}(?:INTRODUCTION|OBSERVATIONS?|DATA|METHODS?|RESULTS|DISCUSSION|CONCLUSIONS?|SUMMARY|ANALYSIS|MODELS?|BACKGROUND|APPENDIX|ACKNOWLEDGMENTS?)(?:\s+[A-Z&:,'’-]+){0,5}\s+(?=\p{Lu}\p{Ll})`,
+    // Numbered mixed-case headings with a standard name ("1 Introduction", "4.2 Results").
+    String.raw`(?:^|\s)\d+(?:\.\d+)*\.?\s+(?:Introduction|Methods?|Methodology|Observations?|Data|Results|Discussion|Conclusions?|Summary)\s+(?=\p{Lu})`,
+  ].join("|"),
+  "gu",
+);
+
+/** Drop everything up to the last heading in a sentence. */
+function stripHeadings(s: string) {
+  let end = -1;
+  for (const m of s.matchAll(HEADING)) end = m.index! + m[0].length;
+  return end > 0 ? s.slice(end) : s;
+}
+
 function sentences(page: string): string[] {
   return page
     // Not after initials ("J. Smith"), "et al.", "e.g.", "i.e.", "Fig.", "Eq.", "Sect.", "vs.".
     .split(/(?<=[.!?])(?<!(?:^|[\s(])\p{Lu}\.)(?<!\b(?:al|e\.g|i\.e|Fig|Figs|Eq|Eqs|Sect|Sec|Ref|Refs|vs|cf)\.)\s+(?=[\p{Lu}(\[])/u)
-    .map((s) => s.trim())
+    .map((s) => stripHeadings(s).trim())
     .filter((s) => s.length > 15);
 }
 
@@ -63,24 +87,31 @@ function clause(raw: string): string | null {
   return s[0].toUpperCase() + s.slice(1);
 }
 
-/** "…the forming proto-neutron star (PNS)" → "proto-neutron star": the words whose initials spell the acronym. */
+/**
+ * "…helium-rich circumstellar material (CSM)" → "circumstellar material": the shortest run of words
+ * before the parenthesis that spells the acronym (Schwartz & Hearst 2003: match letters right to
+ * left, the first one at the start of a word; one word may give several letters).
+ */
 function expandAcronym(before: string, acronym: string): string | null {
-  const letters = acronym.replace(/s$/, "").replace(/[^A-Za-z]/g, "").toLowerCase();
-  const words = before.trim().split(/\s+/).slice(-12);
-  // Walk back word by word; hyphenated words can contribute one initial per part.
+  const letters = acronym.replace(/s$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (letters.length < 2) return null;
+  const words = before.trim().split(/\s+/).slice(-Math.min(letters.length + 5, letters.length * 2));
   for (let n = 1; n <= words.length; n++) {
-    const phrase = words.slice(-n);
-    // Small words ("difference of lepton number" = DLN) usually don't count.
-    const content = (ws: string[]) => ws.filter((w) => /\p{L}/u.test(w) && !/^(?:of|the|and|in|for|to|on|a|an)$/i.test(w));
-    const first = (ws: string[]) => ws.map((w) => w.replace(/^[^\p{L}]+/u, "")[0]?.toLowerCase() ?? "").join("");
-    const initials = first(content(phrase.flatMap((w) => w.split("-"))));
-    const wordInitials = first(content(phrase));
-    if (initials === letters || wordInitials === letters) {
-      const out = phrase.join(" ").replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
-      if (/^(?:the|a|an|of|and|in|for|to|our|this|these|their|its)$/i.test(out.split(" ")[0])) continue;
-      return out;
+    const phrase = words.slice(-n).join(" ").replace(/^[^\p{L}\d]+|[^\p{L}\d]+$/gu, "");
+    const text = phrase.toLowerCase();
+    let li = letters.length - 1;
+    let ti = text.length - 1;
+    while (li >= 0 && ti >= 0) {
+      const c = letters[li];
+      // The acronym's first letter must start a word; others can be anywhere.
+      if (text[ti] === c && (li > 0 || ti === 0 || !/[a-z0-9]/.test(text[ti - 1]))) li--;
+      ti--;
     }
-    if (phrase.length > letters.length + 3) break;
+    if (li >= 0) continue;
+    // The phrase must start where the first letter matched (no leading extra words).
+    if (ti >= 0 && /[a-z0-9]/.test(text.slice(0, ti + 1).replace(/[\s-]+$/, "").slice(-1))) continue;
+    if (/^(?:the|a|an|of|and|in|for|to|our|this|these|their|its)\b/i.test(phrase)) continue;
+    return phrase;
   }
   return null;
 }
@@ -145,7 +176,7 @@ export function findDefinition(rawTerm: string, pages: string[], depth = 0): Fou
     }
   }
   // Citations, captions, and equation-heavy text make poor context.
-  const citation = /arXiv:|\bdoi\b|Phys\.\s*Rev|\bApJ\b|\bMNRAS\b|\bA&A\b|\bAJ\b\s*,\s*\d/;
+  const citation = /arXiv:|\bdoi\b|Phys\.\s*Rev|\bApJ\b|\bMNRAS\b|\bA&A\b|\bAJ\b\s*,\s*\d|Typeset using|Draft version|Preprint typeset|Corresponding author|@\w+\./;
   const mathy = (s: string) => {
     const tokens = s.split(/\s+/);
     return tokens.filter((w) => w.length === 1 || /[=≃≪≫∼±×∂μν]/.test(w)).length / tokens.length > 0.25;
