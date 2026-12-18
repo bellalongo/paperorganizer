@@ -88,7 +88,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           </a>
           <form action={toggleStar.bind(null, paper.id)}>
             <button
-              className={`-my-1.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full  transition hover:scale-110 hover:bg-chip ${
+              className={`-my-1 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full  transition hover:scale-110 hover:bg-chip ${
                 state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"
               }`}
               aria-label={state?.starred ? "Unstar" : "Star"}
