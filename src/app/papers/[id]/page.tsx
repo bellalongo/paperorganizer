@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
@@ -30,7 +30,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
   if (!paper) notFound();
 
   const mine = and(eq(schema.annotations.userId, user.id), eq(schema.annotations.paperId, id));
-  const [authorRows, annotationRows, [note], [state], settings] = await Promise.all([
+  const [authorRows, annotationRows, [note], [state], settings, termRows] = await Promise.all([
     db
       .select({
         id: schema.authors.id,
@@ -53,6 +53,11 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
       .from(schema.userPapers)
       .where(and(eq(schema.userPapers.userId, user.id), eq(schema.userPapers.paperId, id))),
     getSettings(user.id),
+    db
+      .select()
+      .from(schema.savedTerms)
+      .where(and(eq(schema.savedTerms.userId, user.id), eq(schema.savedTerms.paperId, id)))
+      .orderBy(desc(schema.savedTerms.createdAt)),
   ]);
   const authors = await authorConnections(user.id, id, authorRows);
 
@@ -114,6 +119,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
         initialActiveId={Number.isInteger(a) && annotationRows.some((r) => r.id === a) ? a : null}
         palette={settings.palette}
         authors={authors}
+        initialTerms={termRows}
       />
     </>
   );

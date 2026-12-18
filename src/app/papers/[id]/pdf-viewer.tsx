@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import "react-pdf/dist/Page/TextLayer.css";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import { HIGHLIGHT_COLORS, PALETTES, type AnnotationKind, type AnnotationRect, type HighlightColor, type Palette } from "@/db/schema";
+import { findDefinition, tidyPdfText, type FoundDefinition } from "@/lib/define";
 import { hl, PALETTE_DEFS } from "@/lib/palettes";
 import { CommentIcon, StickyIcon } from "../../icons";
 import type { AnnotationPatch } from "./actions";
@@ -32,6 +34,8 @@ type Props = {
   onPaletteChange: (p: Palette) => void;
   onCreate: (sel: NewSelection, color: HighlightColor, withComment: boolean) => void;
   onCreateSticky: (at: AnnotationRect, color: HighlightColor) => void;
+  /** Save the selection as a key term; the definition is looked up in the PDF's text. */
+  onSaveTerm: (term: string, definition: Promise<FoundDefinition | null>) => void;
   onPatch: (id: number, changes: AnnotationPatch) => void;
   onDelete: (id: number) => void;
   onActivate: (id: number | null) => void;
@@ -41,7 +45,21 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 2.5;
 
 export default function PdfViewer(props: Props) {
-  const { url, annotations, activeId, jumpKey, palette, onCreate, onCreateSticky, onActivate } = props;
+  const { url, annotations, activeId, jumpKey, palette, onCreate, onCreateSticky, onSaveTerm, onActivate } = props;
+  const pdfDoc = useRef<PDFDocumentProxy | null>(null);
+  const pageTexts = useRef<Promise<string[]> | null>(null);
+  /** The text of every page, read once from the PDF. */
+  const getPageTexts = () =>
+    (pageTexts.current ??= (async () => {
+      const doc = pdfDoc.current;
+      if (!doc) return [];
+      const out: string[] = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const content = await (await doc.getPage(i)).getTextContent();
+        out.push(tidyPdfText(content.items.map((it) => ("str" in it ? it.str : "")).join(" ")));
+      }
+      return out;
+    })());
   const scrollRef = useRef<HTMLDivElement>(null);
   const [numPages, setNumPages] = useState(0);
   const [containerWidth, setContainerWidth] = useState(800);
@@ -119,7 +137,7 @@ export default function PdfViewer(props: Props) {
       rects: merged,
       quote,
       top: last.bottom - host.top + scroller.scrollTop + 6,
-      left: Math.min(Math.max(last.left - host.left + scroller.scrollLeft, 8), host.width - 260),
+      left: Math.min(Math.max(last.left - host.left + scroller.scrollLeft, 8), host.width - 350),
     });
   }, [placingSticky]);
 
@@ -147,6 +165,14 @@ export default function PdfViewer(props: Props) {
     },
     [annotations, onActivate, onCreateSticky, placingSticky, stickyColor],
   );
+
+  const saveTerm = () => {
+    if (!pending) return;
+    const term = pending.quote;
+    onSaveTerm(term, getPageTexts().then((pages) => findDefinition(term, pages)).catch(() => null));
+    window.getSelection()?.removeAllRanges();
+    setPending(null);
+  };
 
   const choose = (color: HighlightColor, withComment: boolean) => {
     if (!pending) return;
@@ -230,7 +256,11 @@ export default function PdfViewer(props: Props) {
       >
         <Document
           file={url}
-          onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+          onLoadSuccess={(doc) => {
+            pdfDoc.current = doc;
+            pageTexts.current = null;
+            setNumPages(doc.numPages);
+          }}
           suspense={false}
           loading={<p className="p-8 text-center text-sm text-muted">Loading PDF from arXiv…</p>}
           error={<p className="p-8 text-center text-sm text-red-600">Couldn&apos;t load the PDF. Try the arXiv link instead.</p>}
@@ -332,6 +362,15 @@ export default function PdfViewer(props: Props) {
               <CommentIcon className="h-4 w-4" fill={hl("yellow", 0.6)} />
               Comment
             </button>
+            {pending.quote.length <= 120 && (
+              <button
+                onClick={saveTerm}
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-chip"
+                title="Save as a key term, with its definition from this paper"
+              >
+                <span className="text-accent">✦</span> Key term
+              </button>
+            )}
           </div>
         )}
       </div>

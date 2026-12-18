@@ -3,13 +3,23 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { HIGHLIGHT_COLORS, type Annotation, type AnnotationRect, type HighlightColor, type Palette } from "@/db/schema";
+import { HIGHLIGHT_COLORS, type Annotation, type AnnotationRect, type HighlightColor, type Palette, type SavedTerm } from "@/db/schema";
+import type { FoundDefinition } from "@/lib/define";
 import { hl, PALETTE_DEFS } from "@/lib/palettes";
 import { toggleAuthorFlag } from "../../actions";
 import { applyAppearance } from "../../appearance";
 import { CommentIcon, StickyIcon } from "../../icons";
 import { saveAppearance } from "../../settings/actions";
-import { createAnnotation, deleteAnnotation, savePaperNote, updateAnnotation, type AnnotationPatch } from "./actions";
+import {
+  createAnnotation,
+  deleteAnnotation,
+  deleteTerm,
+  savePaperNote,
+  saveTerm,
+  updateAnnotation,
+  updateTerm,
+  type AnnotationPatch,
+} from "./actions";
 import type { NewSelection } from "./pdf-viewer";
 import { BADGE_TONES, type BadgeTone } from "../../status";
 import { MathText } from "../../math-text";
@@ -45,16 +55,46 @@ type Props = {
   initialActiveId: number | null;
   palette: Palette;
   authors: AuthorConnection[];
+  initialTerms: SavedTerm[];
 };
 
-export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initialActiveId, palette: initialPalette, authors }: Props) {
+export function Reader({
+  paperId,
+  pdfUrl,
+  initialAnnotations,
+  initialNote,
+  initialActiveId,
+  palette: initialPalette,
+  authors,
+  initialTerms,
+}: Props) {
   const [annotations, setAnnotations] = useState(initialAnnotations);
   const [activeId, setActiveId] = useState<number | null>(initialActiveId);
   const [jumpKey, setJumpKey] = useState(0);
   const [focusCommentId, setFocusCommentId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(initialPalette);
-  const [tab, setTab] = useState<"notes" | "authors">("notes");
+  const [tab, setTab] = useState<"notes" | "terms" | "authors">("notes");
+  const [terms, setTerms] = useState(initialTerms);
+  const [findingTerm, setFindingTerm] = useState<string | null>(null);
+
+  const handleSaveTerm = useCallback(
+    async (term: string, definition: Promise<FoundDefinition | null>) => {
+      setTab("terms");
+      setFindingTerm(term);
+      setError(null);
+      try {
+        const found = await definition;
+        const row = await saveTerm({ paperId, term, definition: found?.text ?? null, page: found?.page ?? null });
+        setTerms((prev) => [row, ...prev.filter((t) => t.id !== row.id)]);
+      } catch {
+        setError("Couldn't save that term. Are you still signed in?");
+      } finally {
+        setFindingTerm(null);
+      }
+    },
+    [paperId],
+  );
 
   const sorted = useMemo(
     () => [...annotations].sort((a, b) => a.page - b.page || (a.rects[0]?.y ?? 0) - (b.rects[0]?.y ?? 0)),
@@ -126,6 +166,7 @@ export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initi
           onPaletteChange={changePalette}
           onCreate={handleCreate}
           onCreateSticky={handleCreateSticky}
+          onSaveTerm={handleSaveTerm}
           onPatch={patch}
           onDelete={remove}
           onActivate={setActiveId}
@@ -136,6 +177,9 @@ export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initi
         <nav className="flex border-b border-line text-sm">
           <TabButton active={tab === "notes"} onClick={() => setTab("notes")}>
             Notes &amp; highlights <span className="text-faint">{annotations.length}</span>
+          </TabButton>
+          <TabButton active={tab === "terms"} onClick={() => setTab("terms")}>
+            Key terms <span className="text-faint">{terms.length}</span>
           </TabButton>
           <TabButton active={tab === "authors"} onClick={() => setTab("authors")}>
             Authors <span className="text-faint">{linked > 0 ? `${linked} known` : authors.length}</span>
@@ -170,11 +214,120 @@ export function Reader({ paperId, pdfUrl, initialAnnotations, initialNote, initi
               ))}
             </ul>
           </>
+        ) : tab === "terms" ? (
+          <TermsPanel
+            terms={terms}
+            finding={findingTerm}
+            error={error}
+            onUpdate={async (id, definition) => {
+              setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, definition } : t)));
+              if (!(await updateTerm(id, definition))) setError("Couldn't save that change.");
+            }}
+            onDelete={async (id) => {
+              setTerms((prev) => prev.filter((t) => t.id !== id));
+              await deleteTerm(id);
+            }}
+          />
         ) : (
           <AuthorsPanel authors={authors} />
         )}
       </aside>
     </div>
+  );
+}
+
+/** Key terms saved from this paper, with their definitions (editable). */
+function TermsPanel({
+  terms,
+  finding,
+  error,
+  onUpdate,
+  onDelete,
+}: {
+  terms: SavedTerm[];
+  finding: string | null;
+  error: string | null;
+  onUpdate: (id: number, definition: string) => void;
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4 text-sm">
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-mono text-xs font-bold">Key terms from this paper</h2>
+        <Link href="/glossary" className="text-xs text-accent hover:underline">
+          Glossary →
+        </Link>
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {finding && (
+        <p className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">
+          Finding where the paper defines <b className="text-fg">{finding}</b>…
+        </p>
+      )}
+      {terms.length === 0 && !finding && (
+        <p className="rounded-lg border border-dashed border-line p-4 text-center text-xs text-muted">
+          Select a word or phrase in the PDF and click <b className="text-accent">✦ Key term</b> to save it with its definition from
+          the paper.
+        </p>
+      )}
+      <ul className="space-y-2">
+        {terms.map((t) => (
+          <TermItem key={t.id} term={t} onUpdate={(d) => onUpdate(t.id, d)} onDelete={() => onDelete(t.id)} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: (d: string) => void; onDelete: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(t.definition ?? "");
+  const goToPage = () =>
+    document.querySelector(`[data-page="${t.page}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return (
+    <li className="rounded-lg border border-line bg-panel p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-bold text-accent">{t.term}</span>
+        <span className="flex shrink-0 gap-2 text-[11px] text-muted">
+          {t.page && (
+            <button onClick={goToPage} className="hover:text-fg hover:underline" title="Go to where it's defined">
+              p. {t.page}
+            </button>
+          )}
+          <button onClick={() => setEditing((e) => !e)} className="hover:text-fg hover:underline">
+            {editing ? "Cancel" : "Edit"}
+          </button>
+          <button onClick={onDelete} className="hover:text-red-600 hover:underline">
+            Delete
+          </button>
+        </span>
+      </div>
+      {editing ? (
+        <div className="mt-2 space-y-1.5">
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={4}
+            autoFocus
+            className="w-full rounded-md border border-line bg-bg p-2 text-xs leading-relaxed"
+            placeholder="Your definition"
+          />
+          <button
+            onClick={() => {
+              onUpdate(draft);
+              setEditing(false);
+            }}
+            className="btn-primary rounded-md px-3 py-1 text-xs font-bold"
+          >
+            Save
+          </button>
+        </div>
+      ) : (
+        <p className="mt-1 text-xs leading-relaxed text-fg-2">
+          {t.definition ?? <span className="italic text-muted">No definition found in the paper. Click Edit to write one.</span>}
+        </p>
+      )}
+    </li>
   );
 }
 

@@ -197,6 +197,25 @@ export const annotations = sqliteTable(
   (t) => [index("annotations_user_paper_idx").on(t.userId, t.paperId)],
 );
 
+/** Key terms you saved while reading, with their definition (found in the paper, editable). */
+export const savedTerms = sqliteTable(
+  "saved_terms",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: userId(),
+    paperId: text("paper_id")
+      .notNull()
+      .references(() => papers.id, { onDelete: "cascade" }),
+    term: text("term").notNull(),
+    definition: text("definition"),
+    /** Page the definition was found on (1-based). */
+    page: integer("page"),
+    ...timestamps,
+  },
+  (t) => [index("saved_terms_user_idx").on(t.userId, t.paperId)],
+);
+export type SavedTerm = typeof savedTerms.$inferSelect;
+
 /** What you care about: astro-ph subfields to pull from, and keywords to rank by. */
 export const interests = sqliteTable(
   "interests",

@@ -87,3 +87,48 @@ export async function savePaperNote(paperId: string, body: string) {
   revalidatePath("/papers");
   return { savedAt: new Date() };
 }
+
+/** Save a key term from this paper (or update the definition if you'd already saved it). */
+export async function saveTerm(input: { paperId: string; term: string; definition: string | null; page: number | null }) {
+  const user = await requireUser();
+  const term = String(input.term ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!term) throw new Error("Empty term");
+  const definition = input.definition ? String(input.definition).slice(0, 5_000) : null;
+  const page = Number.isInteger(input.page) && input.page! > 0 ? input.page : null;
+  const paperId = String(input.paperId);
+
+  const existing = await db
+    .select()
+    .from(schema.savedTerms)
+    .where(and(eq(schema.savedTerms.userId, user.id), eq(schema.savedTerms.paperId, paperId)));
+  const same = existing.find((t) => t.term.toLowerCase() === term.toLowerCase());
+  let row: typeof schema.savedTerms.$inferSelect;
+  if (same) {
+    [row] = await db
+      .update(schema.savedTerms)
+      .set({ definition: same.definition ?? definition, page: same.page ?? page, updatedAt: new Date() })
+      .where(eq(schema.savedTerms.id, same.id))
+      .returning();
+  } else {
+    [row] = await db.insert(schema.savedTerms).values({ userId: user.id, paperId, term, definition, page }).returning();
+  }
+  revalidatePath("/glossary");
+  return row;
+}
+
+export async function updateTerm(id: number, definition: string) {
+  const user = await requireUser();
+  const [row] = await db
+    .update(schema.savedTerms)
+    .set({ definition: String(definition).slice(0, 5_000).trim() || null, updatedAt: new Date() })
+    .where(and(eq(schema.savedTerms.id, id), eq(schema.savedTerms.userId, user.id)))
+    .returning();
+  revalidatePath("/glossary");
+  return row ?? null;
+}
+
+export async function deleteTerm(id: number) {
+  const user = await requireUser();
+  await db.delete(schema.savedTerms).where(and(eq(schema.savedTerms.id, id), eq(schema.savedTerms.userId, user.id)));
+  revalidatePath("/glossary");
+}
