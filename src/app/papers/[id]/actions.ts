@@ -130,11 +130,17 @@ export async function saveTerm(input: { paperId: string; term: string; found: Fo
   return row;
 }
 
-export async function updateTerm(id: number, definition: string) {
+export async function updateTerm(id: number, edit: { term: string; definition: string }) {
   const user = await requireUser();
+  const term = String(edit.term ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   const [row] = await db
     .update(schema.savedTerms)
-    .set({ definition: String(definition).slice(0, 5_000).trim() || null, source: "you", updatedAt: new Date() })
+    .set({
+      ...(term ? { term } : {}),
+      definition: String(edit.definition ?? "").slice(0, 5_000).trim() || null,
+      source: "you",
+      updatedAt: new Date(),
+    })
     .where(and(eq(schema.savedTerms.id, id), eq(schema.savedTerms.userId, user.id)))
     .returning();
   revalidatePath("/glossary");

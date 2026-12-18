@@ -224,9 +224,14 @@ export function Reader({
             newTermId={newTermId}
             finding={findingTerm}
             error={error}
-            onUpdate={async (id, definition) => {
-              setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, definition: definition.trim() || null, source: "you" } : t)));
-              if (!(await updateTerm(id, definition))) setError("Couldn't save that change.");
+            onUpdate={async (id, edit) => {
+              const name = edit.term.replace(/\s+/g, " ").trim();
+              setTerms((prev) =>
+                prev.map((t) =>
+                  t.id === id ? { ...t, term: name || t.term, definition: edit.definition.trim() || null, source: "you" } : t,
+                ),
+              );
+              if (!(await updateTerm(id, edit))) setError("Couldn't save that change.");
             }}
             onDelete={async (id) => {
               setTerms((prev) => prev.filter((t) => t.id !== id));
@@ -254,7 +259,7 @@ function TermsPanel({
   newTermId: number | null;
   finding: string | null;
   error: string | null;
-  onUpdate: (id: number, definition: string) => void;
+  onUpdate: (id: number, edit: { term: string; definition: string }) => void;
   onDelete: (id: number) => void;
 }) {
   return (
@@ -300,11 +305,12 @@ function TermItem({
 }: {
   term: SavedTerm;
   startEditing: boolean;
-  onUpdate: (d: string) => void;
+  onUpdate: (edit: { term: string; definition: string }) => void;
   onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(startEditing);
   const [draft, setDraft] = useState(t.definition ?? "");
+  const [name, setName] = useState(t.term);
   const goToPage = () =>
     document.querySelector(`[data-page="${t.page}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
@@ -315,6 +321,7 @@ function TermItem({
           <button
             onClick={() => {
               setDraft(t.definition ?? "");
+              setName(t.term);
               setEditing((e) => !e);
             }}
             className="hover:text-fg hover:underline"
@@ -329,6 +336,16 @@ function TermItem({
       {t.expansion && <p className="text-xs text-fg-2">stands for <b>{t.expansion}</b></p>}
       {editing ? (
         <div className="mt-2 space-y-1.5">
+          <label className="block text-[11px] text-muted">
+            Term
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={200}
+              className="mt-0.5 block w-full rounded-md border border-line bg-bg px-2 py-1 text-xs font-bold text-accent"
+            />
+          </label>
+          <span className="block text-[11px] text-muted">Definition</span>
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -339,7 +356,7 @@ function TermItem({
           />
           <button
             onClick={() => {
-              onUpdate(draft);
+              onUpdate({ term: name.trim() ? name : t.term, definition: draft });
               setEditing(false);
             }}
             className="btn-primary rounded-md px-3 py-1 text-xs font-bold"
