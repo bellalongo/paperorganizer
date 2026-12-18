@@ -191,7 +191,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
           {withYourWork.map((p) => (
             <li key={p.id} className="rounded-xl border border-line bg-surface p-4">
               <PaperLine paper={p} />
-              {p.note && <ExpandableNote text={p.note} />}
+              {p.note && <ExpandableNote>{p.note}</ExpandableNote>}
               {p.annotations.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
                   {p.annotations.slice(0, 6).map((a) => (

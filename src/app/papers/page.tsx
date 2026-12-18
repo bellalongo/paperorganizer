@@ -15,6 +15,7 @@ import { CommentIcon, StickyIcon } from "../icons";
 import { MathText } from "../math-text";
 import { BADGE_TONES, type BadgeTone } from "../status";
 import { AddPaper } from "./add-paper";
+import { ExpandableNote } from "../expandable-note";
 
 export const metadata = { title: "My papers · Winnow" };
 
@@ -272,7 +273,7 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
         {shown.length} paper{shown.length === 1 ? "" : "s"}
         {q && <> matching “{q}”</>} · {shown.reduce((n, e) => n + e.items.length, 0)} annotations ·{" "}
         <Link href={href({ expand: !expand })} className="text-accent hover:underline">
-          {expand ? "Collapse all highlights" : "Expand all highlights"}
+          {expand ? "Collapse all" : "Expand all"}
         </Link>
       </p>
 
@@ -322,10 +323,10 @@ async function MyPapers({ searchParams }: PageProps<"/papers">) {
                 )}
 
                 {e.note && (
-                  <div className="whitespace-pre-wrap rounded-lg bg-panel p-3 text-sm">
-                    <span className="mb-1 block font-mono text-[11px] font-bold text-faint">Notes</span>
+                  // Opened in full when you're searching or chose "Expand all"; the key resets it then.
+                  <ExpandableNote key={`${expand}-${q}`} defaultOpen={expand || !!q} className="rounded-lg">
                     <Highlight text={e.note.body} keywords={highlightTerms} />
-                  </div>
+                  </ExpandableNote>
                 )}
 
                 {e.items.length > 0 && (

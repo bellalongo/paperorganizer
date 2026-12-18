@@ -1,11 +1,23 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /** A note shown a few lines tall, with "Show all" when there's more. */
-export function ExpandableNote({ text, label = "Notes", lines = 5 }: { text: string; label?: string; lines?: number }) {
+export function ExpandableNote({
+  children,
+  label = "Notes",
+  lines = 5,
+  defaultOpen = false,
+  className = "mt-2 rounded-2xl",
+}: {
+  children: ReactNode;
+  label?: string;
+  lines?: number;
+  defaultOpen?: boolean;
+  className?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [overflows, setOverflows] = useState(false);
 
   useLayoutEffect(() => {
@@ -16,17 +28,17 @@ export function ExpandableNote({ text, label = "Notes", lines = 5 }: { text: str
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [open, text]);
+  }, [open, children]);
 
   return (
-    <div className="mt-2 rounded-2xl bg-panel p-3 text-sm">
+    <div className={`bg-panel p-3 text-sm ${className}`}>
       <span className="mb-1 block font-mono text-[11px] font-bold text-faint">{label}</span>
       <div
         ref={ref}
         className="whitespace-pre-wrap break-words"
         style={open ? undefined : { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden" }}
       >
-        {text}
+        {children}
       </div>
       {(overflows || open) && (
         <button onClick={() => setOpen((o) => !o)} className="mt-1 text-xs font-medium text-accent hover:underline">
