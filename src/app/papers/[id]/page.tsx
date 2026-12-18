@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BackLink } from "../../back-link";
 import { Suspense } from "react";
 import { StarIcon } from "../../icons";
@@ -64,7 +65,9 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
   const authors = await authorConnections(user.id, id, authorRows);
 
   const isRead = state?.status === "read";
-  const authorNames = authorRows.map((r) => r.name);
+  // The first six authors, plus any author you've saved who comes later in the list.
+  const shownAuthors = authorRows.filter((r, i) => i < 6 || r.flagged);
+  const hiddenCount = authorRows.length - shownAuthors.length;
   const queued = state?.queuedAt != null;
 
   return (
@@ -77,8 +80,20 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
             <MathText text={paper.title} />
           </h1>
           <p className="truncate text-xs text-muted">
-            {authorNames.slice(0, 6).join(", ")}
-            {authorNames.length > 6 && ` +${authorNames.length - 6} more`} · {paper.id} · {paper.primaryCategory}
+            {shownAuthors.map((a, i) => (
+              <span key={a.id}>
+                {i > 0 && ", "}
+                <Link
+                  href={`/authors/${a.id}`}
+                  title={a.flagged ? "Saved author. Click for their author page." : "Their author page"}
+                  className={`hover:text-accent hover:underline ${a.flagged ? "font-semibold text-amber-700 dark:text-amber-400" : ""}`}
+                >
+                  {a.flagged && "★ "}
+                  {a.name}
+                </Link>
+              </span>
+            ))}
+            {hiddenCount > 0 && ` +${hiddenCount} more`} · {paper.id} · {paper.primaryCategory}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs">
