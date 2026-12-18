@@ -47,6 +47,8 @@ const HEADING = new RegExp(
     String.raw`(?:^|\s)(?:\d+(?:\.\d+)*\.?|[IVX]+\.)\s+[A-Z][A-Z0-9&:,'’ -]*[A-Z]\s+(?=\p{Lu}\p{Ll})`,
     // A heading left at the start of a sentence once its number was split off ("INTRODUCTION Some…").
     String.raw`^(?:[A-Z&:,'’-]+\s+){0,5}(?:INTRODUCTION|OBSERVATIONS?|DATA|METHODS?|RESULTS|DISCUSSION|CONCLUSIONS?|SUMMARY|ANALYSIS|MODELS?|BACKGROUND|APPENDIX|ACKNOWLEDGMENTS?)(?:\s+[A-Z&:,'’-]+){0,5}\s+(?=\p{Lu}\p{Ll})`,
+    // Lettered appendix headings at a sentence start ("E. Comparison to previous works Some…").
+    String.raw`^[A-H]\.\s+\p{Lu}\p{Ll}+(?:\s+\p{Ll}+){1,6}\s+(?=\p{Lu}\p{Ll})`,
     // Numbered mixed-case headings with a standard name ("1 Introduction", "4.2 Results").
     String.raw`(?:^|\s)\d+(?:\.\d+)*\.?\s+(?:Introduction|Methods?|Methodology|Observations?|Data|Results|Discussion|Conclusions?|Summary)\s+(?=\p{Lu})`,
   ].join("|"),
@@ -58,6 +60,34 @@ function stripHeadings(s: string) {
   let end = -1;
   for (const m of s.matchAll(HEADING)) end = m.index! + m[0].length;
   return end > 0 ? s.slice(end) : s;
+}
+
+/** A sentence as it should be shown: without headings glued to its start. Also cleans sentences saved earlier. */
+export function cleanContext(s: string) {
+  return stripHeadings(s).trim();
+}
+
+/**
+ * Only the body of the paper: on page 1, skip the title, authors, and affiliations (everything before
+ * the abstract); on every page, skip running headers ("Draft version…", "Typeset using…", "2 Inoue et al.").
+ */
+function bodyText(pages: string[]): string[] {
+  return pages.map((text, i) => {
+    let t = text
+      .replace(/Draft version [A-Z][a-z]+ \d{1,2}, \d{4}/g, " ")
+      .replace(/Typeset using .{0,40}?(?:AASTeX\d*|style)/g, " ")
+      .replace(/Preprint typeset using .{0,40}?(?:style|v\d[\d.]*)/g, " ");
+    // The keyword list under the abstract ("Keywords: Wolf-Rayet stars (1806), …") up to the first section.
+    t = t.replace(/\b(?:Keywords|Key words|Unified Astronomy Thesaurus concepts)\s*:[\s\S]*?(?=(?:\b\d+\.?|\b[IVX]+\.)\s+(?:INTRODUCTION|Introduction)\b)/, " ");
+    if (i === 0) {
+      const abstract = t.search(/\b(?:ABSTRACT|Abstract)\b/);
+      if (abstract >= 0 && abstract < 4000) t = t.slice(abstract);
+    } else {
+      // Page number and running head at the top of the page.
+      t = t.replace(/^\s*\d{1,3}\s+(?:(?:\p{Lu}[\p{L}'’-]+\s+){1,3}(?:et al\.|&\s+\p{Lu}[\p{L}'’-]+)\s+)?/u, "");
+    }
+    return t.replace(/\s+/g, " ").trim();
+  });
 }
 
 function sentences(page: string): string[] {
@@ -124,7 +154,7 @@ export function findDefinition(rawTerm: string, pages: string[], depth = 0): Fou
   const acronym = /^[A-Z0-9][A-Za-z0-9-]*[A-Z][A-Za-z0-9-]*s?$/.test(term) && term.length <= 10 && !/\s/.test(term);
   const bare = acronym ? term.replace(/s$/, "") : term;
   // Flexible whitespace and hyphens, optional plural, word boundaries (letters/digits).
-  const body = escape(bare).replace(/\\?\s+/g, "\\s+").replace(/(\\-)/g, "[-\\s]?");
+  const body = escape(bare).replace(/\\?\s+/g, "\\s+").replace(/[-–—]/g, "[-–—\\s]?");
   const t = `(?<![\\p{L}\\p{N}])${body}(?:e?s)?(?![\\p{L}\\p{N}])`;
   const flags = acronym ? "u" : "iu";
   const mention = new RegExp(t, flags);
@@ -165,6 +195,7 @@ export function findDefinition(rawTerm: string, pages: string[], depth = 0): Fou
     { re: new RegExp(`${t}\\s*\\(\\s*i\\.\\s?e\\.,?\\s+([^)]{6,160})\\)`, flags), score: 3, take: (m) => ({ definition: clause(m[1]) }) },
   ];
 
+  pages = bodyText(pages);
   // Ignore the reference list: from the "References" heading (or a numbered list "[1] A. Name") on.
   let refPage = pages.length;
   let refAt = -1;
@@ -183,6 +214,8 @@ export function findDefinition(rawTerm: string, pages: string[], depth = 0): Fou
   };
 
   let best: Candidate | null = null;
+  /** For an acronym: the sentence that spells it out. */
+  let expansionContext: { context: string; page: number } | null = null;
   let expansion: string | null = null;
   let first: Candidate | null = null;
   let any: Candidate | null = null;
@@ -199,7 +232,10 @@ export function findDefinition(rawTerm: string, pages: string[], depth = 0): Fou
         const m = s.match(re);
         if (!m) continue;
         const got = take(m, s);
-        if (got.expansion) expansion ??= got.expansion;
+        if (got.expansion) {
+          expansion ??= got.expansion;
+          if (plain) expansionContext ??= { context: s, page: p + 1 };
+        }
         if (!got.definition || !plain) continue; // definitions from equations or citations are rarely right
         let score = base + (seen <= 3 ? 1 : 0) - (plain ? 0 : 2);
         if (/^\s*(?:Figure|Fig\.|Table)\s*\d/i.test(s)) score -= 2; // captions describe, rarely define
@@ -213,7 +249,8 @@ export function findDefinition(rawTerm: string, pages: string[], depth = 0): Fou
     const inner = findDefinition(expansion, pages, depth + 1);
     if (inner?.definition) return { ...inner, expansion };
   }
-  const pick = best ?? first ?? any;
+  // The sentence to show: where an acronym is spelled out, else a clearly defining sentence, else the first use.
+  const pick = expansionContext ?? (best && best.score >= 5 ? best : null) ?? first ?? any;
   if (!pick) return null;
   const context = pick.context.length > 600 ? `${pick.context.slice(0, 597).replace(/\s+\S*$/, "")}…` : pick.context;
   return { definition: best?.definition ?? null, expansion, context, page: pick.page };

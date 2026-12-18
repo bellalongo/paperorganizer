@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { HIGHLIGHT_COLORS, type Annotation, type AnnotationRect, type HighlightColor, type Palette, type SavedTerm } from "@/db/schema";
-import { SOURCE_LABEL, type FoundDefinition } from "@/lib/define";
+import { cleanContext, SOURCE_LABEL, type FoundDefinition } from "@/lib/define";
 import { hl, PALETTE_DEFS } from "@/lib/palettes";
 import { toggleAuthorFlag } from "../../actions";
 import { applyAppearance } from "../../appearance";
@@ -359,7 +359,7 @@ function TermItem({
       {t.context && (
         <details className="mt-2 text-[11px] text-muted">
           <summary className="cursor-pointer hover:text-fg">How the paper uses it{t.page ? `, p. ${t.page}` : ""}</summary>
-          <p className="mt-1 leading-relaxed">“{t.context}”</p>
+          <p className="mt-1 leading-relaxed">“{cleanContext(t.context)}”</p>
           {t.page && (
             <button onClick={goToPage} className="mt-1 hover:text-fg hover:underline">
               Go to page {t.page} →

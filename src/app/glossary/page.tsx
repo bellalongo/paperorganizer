@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
-import { SOURCE_LABEL } from "@/lib/define";
+import { cleanContext, SOURCE_LABEL } from "@/lib/define";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { termHref } from "@/lib/terms";
@@ -142,7 +142,7 @@ async function Glossary({ searchParams }: PageProps<"/glossary">) {
                           {d.context && (
                             <details className="mt-1 text-xs text-muted">
                               <summary className="cursor-pointer hover:text-fg">How the paper uses it</summary>
-                              <p className="mt-1 leading-relaxed">“{d.context}”</p>
+                              <p className="mt-1 leading-relaxed">“{cleanContext(d.context)}”</p>
                             </details>
                           )}
                           <Link
