@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { signupNote } from "@/lib/signup-rules";
+import { DefaultAppearance } from "../appearance";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in · Winnow" };
@@ -7,6 +8,7 @@ export const metadata: Metadata = { title: "Sign in · Winnow" };
 export default function LoginPage() {
   return (
     <main className="flex flex-1 items-center justify-center px-5 py-16">
+      <DefaultAppearance />
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- the site icon (ringed planet) */}
