@@ -108,7 +108,11 @@ export default function PdfViewer(props: Props) {
     const node = range.commonAncestorContainer;
     const el = node instanceof HTMLElement ? node : node.parentElement;
     if (!el?.closest("[data-page]") || el.closest("[data-interactive]")) return;
-    const quote = sel.toString().replace(/\s+/g, " ").trim();
+    // Snap to whole words: "(Pan-STARR" → "Pan-STARRS".
+    snapToWords(range);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    const quote = range.toString().replace(/\s+/g, " ").trim();
     if (!quote) return;
 
     const pages = [...scroller.querySelectorAll<HTMLElement>("[data-page]")].map((p) => ({
@@ -179,7 +183,8 @@ export default function PdfViewer(props: Props) {
 
   const saveTerm = () => {
     if (!pending) return;
-    const term = pending.quote;
+    const term = trimPunctuation(pending.quote);
+    if (!term) return;
     onSaveTerm(term, getPageTexts().then((pages) => findDefinition(term, pages)).catch(() => null));
     window.getSelection()?.removeAllRanges();
     setPending(null);
@@ -597,4 +602,47 @@ function mergeRects(rects: AnnotationRect[]): AnnotationRect[] {
     }
   }
   return out;
+}
+
+// ---------- snapping a selection to whole words ----------
+
+const WORD = /[\p{L}\p{N}]/u;
+/** Joiners that belong inside a word: Pan-STARRS, Wolf–Rayet, Kepler's, 3.5. */
+const JOINER = /[-‐‑–'’.]/;
+
+function isWordAt(text: string, i: number): boolean {
+  const c = text[i];
+  if (c === undefined) return false;
+  if (WORD.test(c)) return true;
+  return JOINER.test(c) && WORD.test(text[i - 1] ?? "") && WORD.test(text[i + 1] ?? "");
+}
+
+/**
+ * Grow the selection to the edges of the words it touches, then drop brackets, commas and other
+ * punctuation from its ends. Works inside the text node at each end of the selection.
+ */
+function snapToWords(range: Range) {
+  const { startContainer: sc, endContainer: ec } = range;
+  let start = range.startOffset;
+  let end = range.endOffset;
+  if (sc.nodeType === Node.TEXT_NODE) {
+    const t = sc.textContent ?? "";
+    while (start > 0 && isWordAt(t, start - 1) && isWordAt(t, start)) start--; // grow left inside a word
+    const limit = sc === ec ? end : t.length;
+    while (start < limit && !isWordAt(t, start)) start++; // skip leading "(", spaces
+    range.setStart(sc, start);
+  }
+  if (ec.nodeType === Node.TEXT_NODE) {
+    const t = ec.textContent ?? "";
+    end = sc === ec ? Math.max(end, start) : end;
+    while (end < t.length && isWordAt(t, end) && isWordAt(t, end - 1)) end++; // grow right inside a word
+    const floor = sc === ec ? start : 0;
+    while (end > floor && !isWordAt(t, end - 1)) end--; // drop trailing ")", ",", "."
+    range.setEnd(ec, end);
+  }
+}
+
+/** A key term without brackets or punctuation at its ends. */
+function trimPunctuation(text: string) {
+  return text.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}+]+$/u, "").trim();
 }
