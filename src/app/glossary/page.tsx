@@ -131,7 +131,7 @@ async function Glossary({ searchParams }: PageProps<"/glossary">) {
                           {d.definition ? (
                             <p className="leading-relaxed text-fg">
                               <Highlight text={d.definition} keywords={q ? [q] : []} />
-                              {d.source && <span className="ml-1.5 text-[10px] text-muted">({SOURCE_LABEL[d.source]})</span>}
+                              {d.source && d.source !== "you" && <span className="ml-1.5 text-[10px] text-muted">({SOURCE_LABEL[d.source]})</span>}
                             </p>
                           ) : (
                             !d.expansion && (
