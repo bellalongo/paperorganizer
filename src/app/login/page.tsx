@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { signupNote } from "@/lib/signup-rules";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in · Winnow" };
@@ -13,7 +14,7 @@ export default function LoginPage() {
           <h1 className="text-5xl">Winnow</h1>
           <p className="mt-1 text-sm text-muted">Your daily astro-ph, notes, and annotations.</p>
         </div>
-        <LoginForm />
+        <LoginForm note={signupNote()} />
       </div>
     </main>
   );
