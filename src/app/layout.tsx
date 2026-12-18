@@ -26,9 +26,21 @@ const APPEARANCE_SCRIPT = `try{if(location.pathname.indexOf("/login")===0)throw 
 // Fetching papers or a paper's full text can take a while; allow up to 5 minutes (Vercel's free maximum).
 export const maxDuration = 300;
 
+// The site's public address, for link previews (absolute image URLs). Set on Vercel as BETTER_AUTH_URL.
+const siteUrl =
+  process.env.BETTER_AUTH_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+
+const description = "Your daily astro-ph, notes, and annotations.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Winnow",
-  description: "Daily arXiv papers, notes, and authors",
+  description,
+  applicationName: "Winnow",
+  // Link previews (iMessage, Slack, Discord, social). The image comes from opengraph-image.tsx.
+  openGraph: { title: "Winnow", description, siteName: "Winnow", type: "website", url: "/" },
+  twitter: { card: "summary_large_image", title: "Winnow", description },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
