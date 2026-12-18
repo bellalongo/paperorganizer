@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getInterests } from "@/lib/feed";
+import { recommendedTerms } from "@/lib/recommend";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { relatedTerms, searchTerm, type TermHit } from "@/lib/term-search";
@@ -43,11 +44,13 @@ async function Results({ searchParams }: PageProps<"/terms">) {
   const all = params.show === "all";
   const user = await requireUser();
   const rangeKey: RangeKey = RANGES.some((r) => r.key === params.since) ? (params.since as RangeKey) : DEFAULT_RANGE;
-  const [settings, { hits: allHits, newest }, { keywords }] = await Promise.all([
+  const [settings, { hits: allHits, newest }, { keywords }, suggested] = await Promise.all([
     getSettings(user.id),
     searchTerm(user.id, q, kind),
     getInterests(user.id),
+    recommendedTerms(user.id),
   ]);
+  const suggestions = suggested.filter((t) => t.term.toLowerCase() !== q.toLowerCase());
   const cutoff = (days: number) => (newest ? new Date(newest.getTime() - days * 86_400_000) : null);
   const inRange = (days: number) => {
     const c = cutoff(days);
@@ -84,6 +87,24 @@ async function Results({ searchParams }: PageProps<"/terms">) {
           {rangeKey !== DEFAULT_RANGE && <input type="hidden" name="since" value={rangeKey} />}
           <button className="rounded-md btn-primary px-4 py-1.5 text-sm font-medium">Search</button>
         </form>
+
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs font-bold text-accent" title="Key terms that keep coming up in papers you've saved, read, starred, or annotated">
+              ✦ Suggested for you
+            </span>
+            {suggestions.map((t) => (
+              <Link
+                key={t.term}
+                href={termHref(t.term)}
+                title={`In ${t.count} of your saved papers`}
+                className="rounded-md bg-accent-soft px-2.5 py-0.5 text-xs text-accent ring-1 ring-line hover:ring-accent"
+              >
+                {t.term} <span className="opacity-60">{t.count}</span>
+              </Link>
+            ))}
+          </div>
+        )}
 
         {q && (
           <div className="flex flex-wrap items-end justify-between gap-3">
