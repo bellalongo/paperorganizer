@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { HIGHLIGHT_COLORS, type Annotation, type AnnotationRect, type HighlightColor, type Palette, type SavedTerm } from "@/db/schema";
-import type { FoundDefinition } from "@/lib/define";
+import { SOURCE_LABEL, type FoundDefinition } from "@/lib/define";
 import { hl, PALETTE_DEFS } from "@/lib/palettes";
 import { toggleAuthorFlag } from "../../actions";
 import { applyAppearance } from "../../appearance";
@@ -85,7 +85,7 @@ export function Reader({
       setError(null);
       try {
         const found = await definition;
-        const row = await saveTerm({ paperId, term, definition: found?.text ?? null, page: found?.page ?? null });
+        const row = await saveTerm({ paperId, term, found });
         setTerms((prev) => [row, ...prev.filter((t) => t.id !== row.id)]);
       } catch {
         setError("Couldn't save that term. Are you still signed in?");
@@ -220,7 +220,7 @@ export function Reader({
             finding={findingTerm}
             error={error}
             onUpdate={async (id, definition) => {
-              setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, definition } : t)));
+              setTerms((prev) => prev.map((t) => (t.id === id ? { ...t, definition: definition.trim() || null, source: "you" } : t)));
               if (!(await updateTerm(id, definition))) setError("Couldn't save that change.");
             }}
             onDelete={async (id) => {
@@ -289,12 +289,13 @@ function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: 
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-bold text-accent">{t.term}</span>
         <span className="flex shrink-0 gap-2 text-[11px] text-muted">
-          {t.page && (
-            <button onClick={goToPage} className="hover:text-fg hover:underline" title="Go to where it's defined">
-              p. {t.page}
-            </button>
-          )}
-          <button onClick={() => setEditing((e) => !e)} className="hover:text-fg hover:underline">
+          <button
+            onClick={() => {
+              setDraft(t.definition ?? "");
+              setEditing((e) => !e);
+            }}
+            className="hover:text-fg hover:underline"
+          >
             {editing ? "Cancel" : "Edit"}
           </button>
           <button onClick={onDelete} className="hover:text-red-600 hover:underline">
@@ -302,12 +303,13 @@ function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: 
           </button>
         </span>
       </div>
+      {t.expansion && <p className="text-xs text-fg-2">stands for <b>{t.expansion}</b></p>}
       {editing ? (
         <div className="mt-2 space-y-1.5">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            rows={4}
+            rows={3}
             autoFocus
             className="w-full rounded-md border border-line bg-bg p-2 text-xs leading-relaxed"
             placeholder="Your definition"
@@ -322,10 +324,26 @@ function TermItem({ term: t, onUpdate, onDelete }: { term: SavedTerm; onUpdate: 
             Save
           </button>
         </div>
+      ) : t.definition ? (
+        <div className="mt-1.5">
+          <p className="text-xs leading-relaxed text-fg">{t.definition}</p>
+          {t.source && <p className="mt-0.5 text-[10px] text-muted">{SOURCE_LABEL[t.source]}</p>}
+        </div>
       ) : (
-        <p className="mt-1 text-xs leading-relaxed text-fg-2">
-          {t.definition ?? <span className="italic text-muted">No definition found in the paper. Click Edit to write one.</span>}
-        </p>
+        !t.expansion && (
+          <p className="mt-1 text-xs italic text-muted">The paper doesn&apos;t define it. Click Edit to write a definition.</p>
+        )
+      )}
+      {t.context && (
+        <details className="mt-2 text-[11px] text-muted">
+          <summary className="cursor-pointer hover:text-fg">How the paper uses it{t.page ? `, p. ${t.page}` : ""}</summary>
+          <p className="mt-1 leading-relaxed">“{t.context}”</p>
+          {t.page && (
+            <button onClick={goToPage} className="mt-1 hover:text-fg hover:underline">
+              Go to page {t.page} →
+            </button>
+          )}
+        </details>
       )}
     </li>
   );

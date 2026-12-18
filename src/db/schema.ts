@@ -207,8 +207,14 @@ export const savedTerms = sqliteTable(
       .notNull()
       .references(() => papers.id, { onDelete: "cascade" }),
     term: text("term").notNull(),
+    /** What an acronym stands for, spelled out in the paper ("PNS" → "proto-neutron star"). */
+    expansion: text("expansion"),
     definition: text("definition"),
-    /** Page the definition was found on (1-based). */
+    /** Where the definition came from: the paper, the Unified Astronomy Thesaurus, Wikipedia, or you. */
+    source: text("source", { enum: ["paper", "uat", "wikipedia", "you"] }),
+    /** The sentence in the paper where the term is defined or first used. */
+    context: text("context"),
+    /** Page of that sentence (1-based). */
     page: integer("page"),
     ...timestamps,
   },

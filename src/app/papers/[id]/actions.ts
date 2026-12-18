@@ -4,7 +4,10 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "@/db";
 import { ANNOTATION_KINDS, HIGHLIGHT_COLORS, type AnnotationKind, type AnnotationRect, type HighlightColor } from "@/db/schema";
+import type { FoundDefinition } from "@/lib/define";
 import { requireUser } from "@/lib/session";
+import { uatDefinition } from "@/lib/uat-define";
+import { wikiDefinition } from "@/lib/wiki-define";
 
 const isColor = (c: unknown): c is HighlightColor => HIGHLIGHT_COLORS.includes(c as HighlightColor);
 const frac = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= -0.01 && n <= 1.01;
@@ -88,14 +91,31 @@ export async function savePaperNote(paperId: string, body: string) {
   return { savedAt: new Date() };
 }
 
-/** Save a key term from this paper (or update the definition if you'd already saved it). */
-export async function saveTerm(input: { paperId: string; term: string; definition: string | null; page: number | null }) {
+/**
+ * Save a key term from this paper. The browser sends what it found in the PDF (the paper's own
+ * definition if it gives one, what an acronym stands for, and the sentence); if the paper doesn't
+ * define it, use the Unified Astronomy Thesaurus definition, then Wikipedia's (astronomy articles only). Saving a term again keeps your edits.
+ */
+export async function saveTerm(input: { paperId: string; term: string; found: FoundDefinition | null }) {
   const user = await requireUser();
   const term = String(input.term ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!term) throw new Error("Empty term");
-  const definition = input.definition ? String(input.definition).slice(0, 5_000) : null;
-  const page = Number.isInteger(input.page) && input.page! > 0 ? input.page : null;
   const paperId = String(input.paperId);
+  const f = input.found;
+  const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+  const expansion = str(f?.expansion, 200);
+  const context = str(f?.context, 1_000);
+  const page = Number.isInteger(f?.page) && f!.page > 0 ? f!.page : null;
+  let definition = str(f?.definition, 1_000);
+  let source: "paper" | "uat" | "wikipedia" | null = definition ? "paper" : null;
+  if (!definition) {
+    definition = uatDefinition(term) ?? (expansion ? uatDefinition(expansion) : null);
+    if (definition) source = "uat";
+  }
+  if (!definition) {
+    definition = await wikiDefinition(expansion, term);
+    if (definition) source = "wikipedia";
+  }
 
   const existing = await db
     .select()
@@ -104,13 +124,23 @@ export async function saveTerm(input: { paperId: string; term: string; definitio
   const same = existing.find((t) => t.term.toLowerCase() === term.toLowerCase());
   let row: typeof schema.savedTerms.$inferSelect;
   if (same) {
+    const keepYours = same.source === "you" && same.definition;
     [row] = await db
       .update(schema.savedTerms)
-      .set({ definition: same.definition ?? definition, page: same.page ?? page, updatedAt: new Date() })
+      .set({
+        expansion: same.expansion ?? expansion,
+        context: same.context ?? context,
+        page: same.page ?? page,
+        ...(!keepYours && { definition, source }),
+        updatedAt: new Date(),
+      })
       .where(eq(schema.savedTerms.id, same.id))
       .returning();
   } else {
-    [row] = await db.insert(schema.savedTerms).values({ userId: user.id, paperId, term, definition, page }).returning();
+    [row] = await db
+      .insert(schema.savedTerms)
+      .values({ userId: user.id, paperId, term, expansion, definition, source, context, page })
+      .returning();
   }
   revalidatePath("/glossary");
   return row;
@@ -120,7 +150,7 @@ export async function updateTerm(id: number, definition: string) {
   const user = await requireUser();
   const [row] = await db
     .update(schema.savedTerms)
-    .set({ definition: String(definition).slice(0, 5_000).trim() || null, updatedAt: new Date() })
+    .set({ definition: String(definition).slice(0, 5_000).trim() || null, source: "you", updatedAt: new Date() })
     .where(and(eq(schema.savedTerms.id, id), eq(schema.savedTerms.userId, user.id)))
     .returning();
   revalidatePath("/glossary");

@@ -2,12 +2,14 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { SOURCE_LABEL } from "@/lib/define";
 import { requireUser } from "@/lib/session";
 import { getSettings } from "@/lib/settings";
 import { termHref } from "@/lib/terms";
 import { AppearanceSync } from "../appearance";
 import { Highlight } from "../highlight";
 import { MathText } from "../math-text";
+
 
 export const metadata = { title: "Glossary · Winnow" };
 
@@ -37,6 +39,9 @@ async function Glossary({ searchParams }: PageProps<"/glossary">) {
         id: schema.savedTerms.id,
         term: schema.savedTerms.term,
         definition: schema.savedTerms.definition,
+        expansion: schema.savedTerms.expansion,
+        source: schema.savedTerms.source,
+        context: schema.savedTerms.context,
         page: schema.savedTerms.page,
         createdAt: schema.savedTerms.createdAt,
         paperId: schema.papers.id,
@@ -50,7 +55,7 @@ async function Glossary({ searchParams }: PageProps<"/glossary">) {
 
   const needle = q.toLowerCase();
   const matching = q
-    ? rows.filter((r) => `${r.term}\n${r.definition ?? ""}`.toLowerCase().includes(needle))
+    ? rows.filter((r) => `${r.term}\n${r.expansion ?? ""}\n${r.definition ?? ""}`.toLowerCase().includes(needle))
     : rows;
 
   // One entry per term (case-insensitive); each paper's definition under it.
@@ -119,13 +124,27 @@ async function Glossary({ searchParams }: PageProps<"/glossary">) {
                     <ul className="mt-2 space-y-2.5">
                       {e.defs.map((d) => (
                         <li key={d.id} className="text-sm">
-                          <p className="leading-relaxed text-fg-2">
-                            {d.definition ? (
-                              <Highlight text={d.definition} keywords={[e.term, ...(q ? [q] : [])]} />
-                            ) : (
-                              <span className="italic text-muted">No definition yet. Open the paper to write one.</span>
-                            )}
-                          </p>
+                          {d.expansion && (
+                            <p className="text-xs text-fg-2">
+                              stands for <b>{d.expansion}</b>
+                            </p>
+                          )}
+                          {d.definition ? (
+                            <p className="leading-relaxed text-fg">
+                              <Highlight text={d.definition} keywords={q ? [q] : []} />
+                              {d.source && <span className="ml-1.5 text-[10px] text-muted">({SOURCE_LABEL[d.source]})</span>}
+                            </p>
+                          ) : (
+                            !d.expansion && (
+                              <p className="italic text-muted">The paper doesn&apos;t define it. Open the paper to write a definition.</p>
+                            )
+                          )}
+                          {d.context && (
+                            <details className="mt-1 text-xs text-muted">
+                              <summary className="cursor-pointer hover:text-fg">How the paper uses it</summary>
+                              <p className="mt-1 leading-relaxed">“{d.context}”</p>
+                            </details>
+                          )}
                           <Link
                             href={`/papers/${encodeURIComponent(d.paperId)}`}
                             className="mt-0.5 block text-xs text-muted hover:text-fg hover:underline"
