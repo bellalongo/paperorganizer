@@ -64,6 +64,10 @@ export default function PdfViewer(props: Props) {
   const [numPages, setNumPages] = useState(0);
   const [containerWidth, setContainerWidth] = useState(800);
   const [scale, setScale] = useState(1);
+  /** The page in view (the one crossing a line a third of the way down the pane). */
+  const [currentPage, setCurrentPage] = useState(1);
+  /** What's typed in the page box, while you're typing in it. */
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [pending, setPending] = useState<(NewSelection & { top: number; left: number }) | null>(null);
   /** The highlight you clicked, with where to show its menu (Delete, colours). */
   const [hitMenu, setHitMenu] = useState<{ id: number; top: number; left: number } | null>(null);
@@ -81,6 +85,37 @@ export default function PdfViewer(props: Props) {
   }, []);
   // contentRect excludes the scroller's padding, so this is the room between the margins.
   const pageWidth = Math.max(300, (containerWidth - 8) * scale);
+
+  // Track which page is in view as you scroll.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !numPages) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const line = el.getBoundingClientRect().top + el.clientHeight / 3;
+      let page = 1;
+      for (const p of el.querySelectorAll<HTMLElement>("[data-page]")) {
+        if (p.getBoundingClientRect().top <= line) page = Number(p.dataset.page);
+        else break;
+      }
+      setCurrentPage(page);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [numPages, pageWidth]);
+
+  const goToPage = (n: number) => {
+    const page = Math.min(numPages, Math.max(1, Math.round(n)));
+    scrollRef.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: "start" });
+  };
 
   // Scroll to the active annotation when asked (from the sidebar or a ?a= link).
   useEffect(() => {
@@ -200,8 +235,34 @@ export default function PdfViewer(props: Props) {
   return (
     <div className="relative flex h-full flex-col">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface/90 px-4 py-2 text-xs backdrop-blur">
-        <span className="text-muted">
-          {numPages ? `${numPages} pages` : "Loading…"} ·{" "}
+        <span className="flex items-center gap-1 text-muted">
+          {numPages ? (
+            <label className="flex items-center gap-1" title="Type a page number and press Enter to jump to it">
+              Page
+              <input
+                value={pageDraft ?? String(currentPage)}
+                onChange={(e) => setPageDraft(e.target.value.replace(/\D/g, ""))}
+                onFocus={(e) => {
+                  setPageDraft(String(currentPage));
+                  e.currentTarget.select();
+                }}
+                onBlur={() => setPageDraft(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    if (pageDraft) goToPage(Number(pageDraft));
+                    e.currentTarget.blur();
+                  } else if (e.key === "Escape") e.currentTarget.blur();
+                }}
+                inputMode="numeric"
+                aria-label="Current page"
+                className="w-9 rounded-md border border-line bg-surface px-1 py-0.5 text-center tabular-nums text-fg"
+              />
+              <span className="tabular-nums">of {numPages}</span>
+            </label>
+          ) : (
+            "Loading…"
+          )}{" "}
+          ·{" "}
           {placingSticky ? (
             <span className="font-medium text-accent">Click anywhere on a page to place the note (Esc to cancel)</span>
           ) : (
