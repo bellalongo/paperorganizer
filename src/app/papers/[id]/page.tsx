@@ -33,7 +33,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
   if (!paper) notFound();
 
   const mine = and(eq(schema.annotations.userId, user.id), eq(schema.annotations.paperId, id));
-  const [authorRows, annotationRows, [note], [state], settings, termRows] = await Promise.all([
+  const [authorRows, annotationRows, [note], [state], settings, termRows, [position]] = await Promise.all([
     db
       .select({
         id: schema.authors.id,
@@ -61,6 +61,10 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
       .from(schema.savedTerms)
       .where(and(eq(schema.savedTerms.userId, user.id), eq(schema.savedTerms.paperId, id)))
       .orderBy(desc(schema.savedTerms.createdAt)),
+    db
+      .select()
+      .from(schema.readingPositions)
+      .where(and(eq(schema.readingPositions.userId, user.id), eq(schema.readingPositions.paperId, id))),
   ]);
   const authors = await authorConnections(user.id, id, authorRows);
 
@@ -143,6 +147,7 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
         palette={settings.palette}
         authors={authors}
         initialTerms={termRows}
+        initialPosition={position ? { page: position.page, offset: position.offset } : null}
       />
     </>
   );

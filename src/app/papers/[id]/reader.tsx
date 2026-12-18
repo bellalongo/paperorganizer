@@ -18,9 +18,10 @@ import {
   saveTerm,
   updateAnnotation,
   updateTerm,
+  saveReadingPosition,
   type AnnotationPatch,
 } from "./actions";
-import type { NewSelection } from "./pdf-viewer";
+import type { NewSelection, ReadingPosition } from "./pdf-viewer";
 import { BADGE_TONES, type BadgeTone } from "../../status";
 import { MathText } from "../../math-text";
 import { ToggleButton } from "../../toggle-button";
@@ -57,6 +58,8 @@ type Props = {
   palette: Palette;
   authors: AuthorConnection[];
   initialTerms: SavedTerm[];
+  /** Where you were last time you read this PDF. */
+  initialPosition: ReadingPosition | null;
 };
 
 export function Reader({
@@ -68,6 +71,7 @@ export function Reader({
   palette: initialPalette,
   authors,
   initialTerms,
+  initialPosition,
 }: Props) {
   const [annotations, setAnnotations] = useState(initialAnnotations);
   const [activeId, setActiveId] = useState<number | null>(initialActiveId);
@@ -174,6 +178,9 @@ export function Reader({
           onPatch={patch}
           onDelete={remove}
           onActivate={setActiveId}
+          // A link to a highlight (?a=) wins over your saved spot.
+          initialPosition={initialActiveId == null ? initialPosition : null}
+          onPositionChange={(pos) => saveReadingPosition(paperId, pos.page, pos.offset).catch(() => {})}
         />
       </div>
 

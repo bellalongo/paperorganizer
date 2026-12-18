@@ -22,6 +22,8 @@ export type ViewerAnnotation = {
   comment: string | null;
 };
 
+/** A spot in the PDF: a page, and how far down it (0–1). */
+export type ReadingPosition = { page: number; offset: number };
 export type NewSelection = { rects: AnnotationRect[]; quote: string };
 
 type Props = {
@@ -39,6 +41,10 @@ type Props = {
   onPatch: (id: number, changes: AnnotationPatch) => void;
   onDelete: (id: number) => void;
   onActivate: (id: number | null) => void;
+  /** Where to open the PDF (your spot from last time). */
+  initialPosition: ReadingPosition | null;
+  /** Called a moment after you stop scrolling, and when you leave the page. */
+  onPositionChange: (pos: ReadingPosition) => void;
 };
 
 const MIN_SCALE = 0.5;
@@ -111,6 +117,90 @@ export default function PdfViewer(props: Props) {
       if (frame) cancelAnimationFrame(frame);
     };
   }, [numPages, pageWidth]);
+
+  // Open at your spot from last time, then save your spot as you read.
+  const restoring = useRef(props.initialPosition);
+  const lastSaved = useRef(props.initialPosition);
+  const onPositionChange = useRef(props.onPositionChange);
+  useEffect(() => {
+    onPositionChange.current = props.onPositionChange;
+  });
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !numPages) return;
+    const scrollTo = (pos: ReadingPosition) => {
+      const pageEl = el.querySelector<HTMLElement>(`[data-page="${Math.min(pos.page, numPages)}"]`);
+      if (!pageEl) return;
+      el.scrollTop += pageEl.getBoundingClientRect().top - el.getBoundingClientRect().top + pos.offset * pageEl.offsetHeight;
+    };
+    const where = (): ReadingPosition => {
+      const top = el.getBoundingClientRect().top;
+      let pos: ReadingPosition = { page: 1, offset: 0 };
+      for (const p of el.querySelectorAll<HTMLElement>("[data-page]")) {
+        const r = p.getBoundingClientRect();
+        if (r.top > top + 1) break;
+        pos = { page: Number(p.dataset.page), offset: Math.min(1, Math.max(0, (top - r.top) / r.height)) };
+      }
+      return pos;
+    };
+    // Measured while scrolling, since the pages may already be gone when you leave.
+    let latest: ReadingPosition | null = null;
+    const save = () => {
+      const pos = latest;
+      if (!pos || restoring.current) return;
+      const prev = lastSaved.current;
+      if (prev && prev.page === pos.page && Math.abs(prev.offset - pos.offset) < 0.01) return;
+      lastSaved.current = pos;
+      onPositionChange.current(pos);
+    };
+
+    // Pages above your spot may still be resizing as they render, so put you back a few times
+    // while the PDF settles; stop as soon as you scroll yourself.
+    const target = restoring.current;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const stopRestoring = () => {
+      restoring.current = null;
+      timers.forEach(clearTimeout);
+    };
+    if (target) {
+      scrollTo(target);
+      for (const ms of [150, 400, 900, 1600]) timers.push(setTimeout(() => restoring.current && scrollTo(target), ms));
+      timers.push(setTimeout(() => (restoring.current = null), 1700));
+    }
+    const userScroll = () => restoring.current && stopRestoring();
+
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    let frame = 0;
+    const onScroll = () => {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          if (!restoring.current) latest = where();
+        });
+      clearTimeout(idle);
+      idle = setTimeout(save, 1000);
+    };
+    const onHide = () => document.visibilityState === "hidden" && save();
+    el.addEventListener("wheel", userScroll, { passive: true });
+    el.addEventListener("touchstart", userScroll, { passive: true });
+    el.addEventListener("keydown", userScroll);
+    el.addEventListener("mousedown", userScroll);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      timers.forEach(clearTimeout);
+      clearTimeout(idle);
+      if (frame) cancelAnimationFrame(frame);
+      el.removeEventListener("wheel", userScroll);
+      el.removeEventListener("touchstart", userScroll);
+      el.removeEventListener("keydown", userScroll);
+      el.removeEventListener("mousedown", userScroll);
+      el.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", onHide);
+      restoring.current = null;
+      save(); // leaving the paper (e.g. ← Feed)
+    };
+  }, [numPages]);
 
   const goToPage = (n: number) => {
     const page = Math.min(numPages, Math.max(1, Math.round(n)));

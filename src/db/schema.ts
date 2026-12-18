@@ -3,6 +3,7 @@ import {
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -127,6 +128,24 @@ export const userPapers = sqliteTable(
     /** Set when you add the paper yourself (by arXiv link or ID), so it shows in My papers. */
     addedAt: integer("added_at", { mode: "timestamp" }),
     ...timestamps,
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.paperId] })],
+);
+
+/** Where you were in a paper's PDF, so it reopens at the same spot. */
+export const readingPositions = sqliteTable(
+  "reading_positions",
+  {
+    userId: userId(),
+    paperId: text("paper_id")
+      .notNull()
+      .references(() => papers.id, { onDelete: "cascade" }),
+    page: integer("page").notNull(),
+    /** How far down that page the top of the view was, 0–1 (so zoom doesn't matter). */
+    offset: real("offset").notNull().default(0),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .default(sql`(unixepoch())`),
   },
   (t) => [primaryKey({ columns: [t.userId, t.paperId] })],
 );

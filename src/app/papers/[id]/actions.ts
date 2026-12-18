@@ -75,6 +75,17 @@ export async function deleteAnnotation(id: number) {
 }
 
 /** Your free-form notes on a paper (one note document per paper). */
+/** Remember where you are in a paper's PDF. */
+export async function saveReadingPosition(paperId: string, page: number, offset: number) {
+  const user = await requireUser();
+  if (!Number.isInteger(page) || page < 1 || page > 10_000 || !Number.isFinite(offset)) return;
+  const values = { page, offset: Math.min(1, Math.max(0, offset)), updatedAt: new Date() };
+  await db
+    .insert(schema.readingPositions)
+    .values({ userId: user.id, paperId: String(paperId), ...values })
+    .onConflictDoUpdate({ target: [schema.readingPositions.userId, schema.readingPositions.paperId], set: values });
+}
+
 export async function savePaperNote(paperId: string, body: string) {
   const user = await requireUser();
   const text = String(body ?? "").slice(0, 100_000);
