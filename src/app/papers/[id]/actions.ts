@@ -45,13 +45,29 @@ export async function createAnnotation(input: {
   return row;
 }
 
-export type AnnotationPatch = { comment?: string | null; color?: HighlightColor; rects?: AnnotationRect[] };
+export type AnnotationPatch = {
+  comment?: string | null;
+  color?: HighlightColor;
+  rects?: AnnotationRect[];
+  /** A re-read of the highlighted text with better spacing; must have the same letters as before. */
+  quote?: string;
+};
+
+/** Just the letters and digits, for checking a quote fix only changes spacing and line-break hyphens. */
+const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 export async function updateAnnotation(id: number, patch: AnnotationPatch) {
   const user = await requireUser();
   const set: Partial<typeof schema.annotations.$inferInsert> = { updatedAt: new Date() };
   if (patch.comment !== undefined) set.comment = patch.comment ? String(patch.comment).slice(0, 20_000) : null;
   if (patch.color !== undefined && isColor(patch.color)) set.color = patch.color;
+  if (typeof patch.quote === "string") {
+    const [current] = await db
+      .select({ quote: schema.annotations.quote })
+      .from(schema.annotations)
+      .where(and(eq(schema.annotations.id, id), eq(schema.annotations.userId, user.id)));
+    if (current?.quote && letters(current.quote) === letters(patch.quote)) set.quote = patch.quote.trim().slice(0, 20_000);
+  }
   // Moving a sticky note.
   if (patch.rects !== undefined) {
     set.rects = cleanRects(patch.rects);

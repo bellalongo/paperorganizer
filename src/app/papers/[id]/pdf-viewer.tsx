@@ -20,6 +20,7 @@ export type ViewerAnnotation = {
   rects: AnnotationRect[];
   color: HighlightColor;
   comment: string | null;
+  quote?: string | null;
 };
 
 /** A spot in the PDF: a page, and how far down it (0–1). */
@@ -202,6 +203,25 @@ export default function PdfViewer(props: Props) {
     };
   }, [numPages]);
 
+  // Highlights saved before quotes were read with proper spacing ("IaSNe", "compo-nents"):
+  // re-read their text from the page once it renders, and save it if only spacing changed.
+  const checkedQuotes = useRef(new Set<number>());
+  const latestAnnotations = useRef(annotations);
+  useEffect(() => {
+    latestAnnotations.current = annotations;
+  });
+  const fixQuotes = (n: number) => {
+    const pageEl = scrollRef.current?.querySelector<HTMLElement>(`[data-page="${n}"]`);
+    if (!pageEl) return;
+    for (const a of latestAnnotations.current) {
+      if (a.kind !== "highlight" || !a.quote || checkedQuotes.current.has(a.id) || a.rects[0]?.page !== n) continue;
+      if (a.rects.some((r) => r.page !== n)) continue; // spans pages: leave it
+      checkedQuotes.current.add(a.id);
+      const reread = textInRects(pageEl, a.rects);
+      if (reread && reread !== a.quote && sameLetters(reread, a.quote)) props.onPatch(a.id, { quote: reread });
+    }
+  };
+
   const goToPage = (n: number) => {
     const page = Math.min(numPages, Math.max(1, Math.round(n)));
     scrollRef.current?.querySelector(`[data-page="${page}"]`)?.scrollIntoView({ block: "start" });
@@ -237,7 +257,7 @@ export default function PdfViewer(props: Props) {
     snapToWords(range);
     sel.removeAllRanges();
     sel.addRange(range);
-    const quote = range.toString().replace(/\s+/g, " ").trim();
+    const quote = readableText(range) || range.toString().replace(/\s+/g, " ").trim();
     if (!quote) return;
 
     const pages = [...scroller.querySelectorAll<HTMLElement>("[data-page]")].map((p) => ({
@@ -446,7 +466,13 @@ export default function PdfViewer(props: Props) {
               // --page-w lets sticky notes size themselves as a fraction of the page.
               style={{ width: pageWidth, ["--page-w" as string]: `${pageWidth}px` }}
             >
-              <Page pageNumber={n} width={pageWidth} suspense={false} loading={<div style={{ height: pageWidth * 1.3 }} />} />
+              <Page
+                pageNumber={n}
+                width={pageWidth}
+                suspense={false}
+                loading={<div style={{ height: pageWidth * 1.3 }} />}
+                onRenderTextLayerSuccess={() => fixQuotes(n)}
+              />
               {/* Highlights sit above the canvas but don't block text selection. */}
               <div className="pointer-events-none absolute inset-0 z-[3]">
                 {annotations
@@ -797,3 +823,90 @@ function snapToWords(range: Range) {
 function trimPunctuation(text: string) {
   return text.replace(/^[^\p{L}\p{N}]+/u, "").replace(/[^\p{L}\p{N}+]+$/u, "").trim();
 }
+
+// ---------------------------------------------------------------------------
+// Reading text from the PDF's text layer the way it reads on the page. The text layer is a set of
+// positioned pieces (often a word or a line each), so plain copying glues words together ("IaSNe")
+// and keeps line-break hyphens ("compo-nents").
+// ---------------------------------------------------------------------------
+
+type Piece = { text: string; box: DOMRect };
+
+/** Join pieces of text: a space where the PDF leaves a gap or starts a new line; a hyphen that only
+ * splits a word across lines is dropped ("compo-" + "nents" → "components"). */
+function joinPieces(pieces: Piece[]) {
+  let out = "";
+  let prev: DOMRect | null = null;
+  for (const { text, box } of pieces) {
+    if (!text) continue;
+    if (prev && out) {
+      const h = Math.min(prev.height, box.height) || 1;
+      const spaced = /\s$/.test(out) || /^\s/.test(text);
+      const newLine = box.top > prev.top + prev.height * 0.6 || box.bottom < prev.top + prev.height * 0.4 || box.left < prev.left - h;
+      if (newLine) {
+        if (/\p{L}[-‐\u00AD]$/u.test(out) && /^\p{Ll}/u.test(text)) out = out.slice(0, -1);
+        else if (!spaced) out += " ";
+      } else if (!spaced && box.left - prev.right > h * 0.12) out += " ";
+    }
+    out += text;
+    prev = box;
+  }
+  return out.replace(/\u00AD/g, "").replace(/\s+/g, " ").trim();
+}
+
+const textNodesIn = (root: Node) => {
+  const nodes: Text[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if ((n as Text).parentElement?.closest(".textLayer")) nodes.push(n as Text);
+  }
+  return nodes;
+};
+
+/** The text of a selection, as it reads. */
+function readableText(range: Range) {
+  const root = range.commonAncestorContainer;
+  const nodes = root.nodeType === Node.TEXT_NODE ? [root as Text] : textNodesIn(root);
+  const pieces: Piece[] = [];
+  for (const n of nodes) {
+    if (!range.intersectsNode(n) || !n.parentElement) continue;
+    const start = n === range.startContainer ? range.startOffset : 0;
+    const end = n === range.endContainer ? range.endOffset : n.data.length;
+    pieces.push({ text: n.data.slice(start, end), box: n.parentElement.getBoundingClientRect() });
+  }
+  return joinPieces(pieces);
+}
+
+/** The text under a saved highlight's boxes on a rendered page. */
+function textInRects(pageEl: HTMLElement, rects: AnnotationRect[]) {
+  const page = pageEl.getBoundingClientRect();
+  const boxes = rects.map((r) => ({
+    left: page.left + r.x * page.width,
+    top: page.top + r.y * page.height,
+    right: page.left + (r.x + r.w) * page.width,
+    bottom: page.top + (r.y + r.h) * page.height,
+  }));
+  const inside = (x: number, y: number) => boxes.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom);
+  const overlaps = (r: DOMRect) => boxes.some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top);
+  const layer = pageEl.querySelector(".textLayer");
+  if (!layer) return "";
+  const pieces: Piece[] = [];
+  const range = document.createRange();
+  for (const n of textNodesIn(layer)) {
+    const box = n.parentElement!.getBoundingClientRect();
+    if (!overlaps(box)) continue;
+    let text = "";
+    for (let i = 0; i < n.data.length; i++) {
+      range.setStart(n, i);
+      range.setEnd(n, i + 1);
+      const c = range.getBoundingClientRect();
+      if (c.width > 0 && inside(c.left + c.width / 2, c.top + c.height / 2)) text += n.data[i];
+      else if (text && /\s/.test(n.data[i])) text += " ";
+    }
+    if (text.trim()) pieces.push({ text, box });
+  }
+  return joinPieces(pieces);
+}
+
+const sameLetters = (a: string, b: string) =>
+  a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
