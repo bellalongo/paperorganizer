@@ -12,6 +12,7 @@ import { getSettings } from "@/lib/settings";
 import { toggleAuthorFlag } from "../../actions";
 import { AppearanceSync } from "../../appearance";
 import { AuthorNote } from "./author-note";
+import { ExpandableNote } from "../../expandable-note";
 import { BADGE_TONES, type BadgeTone } from "../../status";
 import { MathText } from "../../math-text";
 import { termHref, type TermKind } from "@/lib/terms";
@@ -190,12 +191,7 @@ async function Author({ params }: PageProps<"/authors/[id]">) {
           {withYourWork.map((p) => (
             <li key={p.id} className="rounded-xl border border-line bg-surface p-4">
               <PaperLine paper={p} />
-              {p.note && (
-                <p className="mt-2 line-clamp-4 whitespace-pre-wrap rounded-2xl bg-panel p-3 text-sm">
-                  <span className="mr-1 text-[13px] font-bold text-faint">Notes</span>
-                  {p.note}
-                </p>
-              )}
+              {p.note && <ExpandableNote text={p.note} />}
               {p.annotations.length > 0 && (
                 <ul className="mt-2 space-y-1.5">
                   {p.annotations.slice(0, 6).map((a) => (
