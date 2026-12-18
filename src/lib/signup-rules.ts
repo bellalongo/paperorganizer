@@ -3,10 +3,21 @@
  * "ana@uni.edu" (that address), "@uni.edu" (that domain and its subdomains, e.g. astro.uni.edu),
  * ".edu" (any domain ending in .edu). Unset: anyone can sign up.
  */
+/**
+ * Forgive common ways of writing a rule: quotes, "edu", "*.edu", "@*.edu", "*@uni.edu" all work.
+ */
+function normalize(raw: string) {
+  let r = raw.trim().toLowerCase().replace(/^["']+|["']+$/g, "").trim();
+  if (!r) return "";
+  r = r.replace(/^\*@/, "@").replace(/^@?\*\./, ".");
+  if (!r.includes("@") && !r.startsWith(".")) r = r.includes(".") ? `@${r}` : `.${r}`; // "uni.edu" → "@uni.edu", "edu" → ".edu"
+  return r;
+}
+
 function rules() {
   return (process.env.ALLOWED_SIGNUPS ?? "")
     .split(",")
-    .map((s) => s.trim().toLowerCase())
+    .map((s) => normalize(s))
     .filter(Boolean);
 }
 

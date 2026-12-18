@@ -11,7 +11,7 @@ export const auth = betterAuth({
   user: {
     validateUserInfo: ({ user, source }) => {
       if (source.action === "create-user" && !signupAllowed(String(user.email ?? ""))) {
-        return { error: "signup_not_allowed", errorDescription: "Sign-ups are invite-only. Ask the owner to add your email." };
+        return { error: "signup_not_allowed", errorDescription: "This email can’t create an account here. Check the note on the sign-in page for who can sign up." };
       }
     },
   },
