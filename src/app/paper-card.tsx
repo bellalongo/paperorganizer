@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StarIcon } from "./icons";
 import type { FeedPaper } from "@/lib/feed";
 import type { LocalDigest } from "@/lib/local-digest";
 import type { Reason } from "@/lib/relevance";
@@ -47,11 +48,13 @@ export function PaperCard({
             <div className="flex items-start gap-2">
               <form action={toggleStar.bind(null, paper.id)} className="shrink-0">
                 <button
-                  className={`text-lg leading-snug ${paper.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`}
+                  className={`-my-1.5 -ml-1.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition hover:scale-110 hover:bg-chip ${
+                    paper.starred ? "text-amber-500" : "text-faint hover:text-amber-400"
+                  }`}
                   aria-label={paper.starred ? "Unstar" : "Star"}
                   title={paper.starred ? "Unstar" : "Star"}
                 >
-                  {paper.starred ? "★" : "☆"}
+                  <StarIcon className="h-6 w-6" filled={!!paper.starred} />
                 </button>
               </form>
               <h3 className="text-[15px] font-bold leading-snug">

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { StarIcon } from "../../icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
@@ -87,11 +88,13 @@ async function PaperReader({ params, searchParams }: PageProps<"/papers/[id]">) 
           </a>
           <form action={toggleStar.bind(null, paper.id)}>
             <button
-              className={`text-lg leading-none ${state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"}`}
+              className={`-my-1.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full  transition hover:scale-110 hover:bg-chip ${
+                state?.starred ? "text-amber-500" : "text-faint hover:text-amber-400"
+              }`}
               aria-label={state?.starred ? "Unstar" : "Star"}
               title={state?.starred ? "Unstar" : "Star"}
             >
-              {state?.starred ? "★" : "☆"}
+              <StarIcon className="h-5 w-5" filled={!!state?.starred} />
             </button>
           </form>
           <form action={toggleQueue.bind(null, paper.id)}>

@@ -32,3 +32,18 @@ export function StickyIcon({ className = "h-4 w-4", fill = "none", title }: Icon
     </svg>
   );
 }
+
+/** Five-point star: outlined, or filled when `filled`. */
+export function StarIcon({ className = "h-5 w-5", filled = false }: { className?: string; filled?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path
+        d="M12 2.8l2.75 5.82 6.37.8-4.68 4.4 1.2 6.3L12 17.03l-5.64 3.09 1.2-6.3-4.68-4.4 6.37-.8L12 2.8Z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
