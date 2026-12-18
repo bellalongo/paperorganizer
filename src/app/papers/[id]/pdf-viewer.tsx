@@ -65,6 +65,8 @@ export default function PdfViewer(props: Props) {
   const [containerWidth, setContainerWidth] = useState(800);
   const [scale, setScale] = useState(1);
   const [pending, setPending] = useState<(NewSelection & { top: number; left: number }) | null>(null);
+  /** The highlight you clicked, with where to show its menu (Delete, colours). */
+  const [hitMenu, setHitMenu] = useState<{ id: number; top: number; left: number } | null>(null);
   const [placingSticky, setPlacingSticky] = useState(false);
   const [stickyColor, setStickyColor] = useState<HighlightColor>("yellow");
   const slots = PALETTE_DEFS[palette].slots;
@@ -162,6 +164,15 @@ export default function PdfViewer(props: Props) {
         (a) => a.kind === "highlight" && a.rects.some((r) => r.page === page && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h),
       );
       onActivate(hit?.id ?? null);
+      const scroller = scrollRef.current;
+      if (hit && scroller) {
+        const host = scroller.getBoundingClientRect();
+        setHitMenu({
+          id: hit.id,
+          top: e.clientY - host.top + scroller.scrollTop + 12,
+          left: Math.min(Math.max(e.clientX - host.left + scroller.scrollLeft - 20, 8), host.width - 260),
+        });
+      } else setHitMenu(null);
     },
     [annotations, onActivate, onCreateSticky, placingSticky, stickyColor],
   );
@@ -249,7 +260,12 @@ export default function PdfViewer(props: Props) {
       <div
         ref={scrollRef}
         onMouseUp={handleMouseUp}
-        onMouseDown={(e) => !(e.target as HTMLElement).closest("[data-interactive]") && setPending(null)}
+        onMouseDown={(e) => {
+          if ((e.target as HTMLElement).closest("[data-interactive]")) return;
+          setPending(null);
+          setHitMenu(null);
+        }}
+        onKeyDown={(e) => e.key === "Escape" && setHitMenu(null)}
         onClick={handleClick}
         // Extra right padding: the margin where comment markers sit.
         className={`relative flex-1 overflow-auto bg-panel py-6 pl-6 pr-12 ${placingSticky ? "[&_[data-page]]:cursor-crosshair" : ""}`}
@@ -371,6 +387,42 @@ export default function PdfViewer(props: Props) {
                 <span className="text-accent">✦</span> Key term
               </button>
             )}
+          </div>
+        )}
+
+        {hitMenu && annotations.some((a) => a.id === hitMenu.id) && (
+          <div
+            data-interactive
+            className="absolute z-20 flex items-center gap-1 rounded-lg border border-line bg-surface p-1 shadow-lg"
+            style={{ top: hitMenu.top, left: hitMenu.left }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onMouseUp={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {HIGHLIGHT_COLORS.map((c) => {
+              const current = annotations.find((a) => a.id === hitMenu.id)?.color === c;
+              return (
+                <button
+                  key={c}
+                  onClick={() => props.onPatch(hitMenu.id, { color: c })}
+                  className={`h-6 w-6 rounded-full border transition hover:scale-110 ${current ? "border-transparent ring-2 ring-fg" : "border-black/10"}`}
+                  style={{ background: hl(c) }}
+                  title={`Change to ${slots[c].name}`}
+                  aria-label={`Change to ${slots[c].name}`}
+                  aria-pressed={current}
+                />
+              );
+            })}
+            <span className="mx-1 h-5 w-px bg-line" />
+            <button
+              onClick={() => {
+                props.onDelete(hitMenu.id);
+                setHitMenu(null);
+              }}
+              className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+            >
+              {annotations.find((a) => a.id === hitMenu.id)?.comment?.trim() ? "Delete highlight and comment" : "Delete highlight"}
+            </button>
           </div>
         )}
       </div>
