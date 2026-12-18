@@ -102,20 +102,22 @@ const STEPS: Step[] = [
     title: "5. Your library",
     body: (
       <>
-        The links at the top keep everything together: <b>My papers</b> (search your papers and notes, or{" "}
-        <b>+ Add paper</b> by arXiv link), <b>Search terms</b> (with keywords suggested from your papers),{" "}
-        <b>Glossary</b> (your saved key terms), and <b>★ Saved</b> authors.
+        The top bar: <b>+ Add paper</b> by arXiv link and <b>Search terms</b> (with keywords suggested from your papers);
+        then what you&apos;ve collected: <b>My papers</b> (search your papers and notes), <b>Glossary</b> (your saved key
+        terms), and <b>★ Saved</b> authors.
       </>
     ),
     demo: (
       <div className="flex flex-wrap gap-3 font-mono text-[11px] text-muted">
+        <span>+ Add paper</span>
+        <span>Search terms</span>
+        <span className="text-faint">|</span>
+        <span>My papers</span>
+        <span>Glossary</span>
         <span>
           ★ Saved <b className="text-accent">3</b>
         </span>
-        <span>Search terms</span>
-        <span>My papers</span>
-        <span>Glossary</span>
-        <span>+ Add paper</span>
+        <span className="text-faint">|</span>
         <span>Settings</span>
       </div>
     ),

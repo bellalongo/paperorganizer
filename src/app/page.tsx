@@ -92,25 +92,27 @@ async function UserBar({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     <div className="-mt-4 flex items-center justify-end gap-3 font-mono text-[11px] text-muted">
       <AppearanceSync settings={settings} />
       {(firstVisit || replay) && <Tutorial replay={replay} />}
-      <Link href="/authors" className="hover:text-fg hover:underline" title="Your saved authors">
-        ★ Saved <span className="font-bold text-accent">{saved}</span>
+      {/* Add and find papers · what you've collected · your account */}
+      <Link href="/papers#add" className="hover:text-fg hover:underline" title="Add a paper by arXiv link or ID">
+        + Add paper
       </Link>
       <Link href="/terms" className="hover:text-fg hover:underline">
         Search terms
       </Link>
+      <span className="text-faint">|</span>
       <Link href="/papers" className="hover:text-fg hover:underline">
         My papers
       </Link>
       <Link href="/glossary" className="hover:text-fg hover:underline" title="Key terms you've saved while reading">
         Glossary
       </Link>
-      <Link href="/papers#add" className="hover:text-fg hover:underline" title="Add a paper by arXiv link or ID">
-        + Add paper
+      <Link href="/authors" className="hover:text-fg hover:underline" title="Your saved authors">
+        ★ Saved <span className="font-bold text-accent">{saved}</span>
       </Link>
+      <span className="text-faint">|</span>
       <Link href="/settings" className="hover:text-fg hover:underline">
         Settings
       </Link>
-      <span className="text-faint">|</span>
       <span>{user.name || user.email}</span>
       <form action={signOut}>
         <button className="hover:text-fg hover:underline">Sign out</button>
